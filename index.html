@@ -1,0 +1,4871 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GAC SDLC Workflow Process</title>
+
+<style>
+  :root{
+    --bg0:#06070a; --bg1:#0b0e13; --text:#e9eef8; --accent:#f7d64a; --muted:#9aa6bd;
+  }
+  html, body{
+    height:100%; margin:0;
+    font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    background:
+      radial-gradient(1200px 700px at 30% 70%, rgba(51,108,255,.18), transparent 60%),
+      radial-gradient(900px 550px at 75% 80%, rgba(255,136,55,.12), transparent 60%),
+      linear-gradient(180deg, var(--bg0), var(--bg1));
+    color: var(--text);
+  }
+  .app{display:flex; flex-direction:column; height:100vh;}
+  .topbar{
+    display:flex; gap:10px; padding:14px 16px;
+    border-bottom:1px solid rgba(255,255,255,.08);
+    backdrop-filter: blur(10px);
+    flex-wrap: wrap; align-items:center;
+  }
+  .tab{
+    appearance:none; border:1px solid rgba(255,255,255,.10);
+    background: rgba(255,255,255,.04);
+    color: rgba(233,238,248,.85);
+    padding:10px 14px; border-radius:999px;
+    font-size:13px; cursor:pointer; user-select:none;
+    transition: all .15s ease; white-space:nowrap;
+  }
+  .tab:hover{border-color: rgba(247,214,74,.35); background: rgba(247,214,74,.08); color: rgba(247,214,74,.95);}
+  .tab.active{border-color: rgba(247,214,74,.55); background: rgba(247,214,74,.12); color: rgba(247,214,74,1);
+    box-shadow: 0 0 0 1px rgba(247,214,74,.15) inset;}
+  .spacer{flex:1;}
+  .content{flex:1; position:relative; min-height:0; overflow:hidden;}
+  iframe{width:100%; height:100%; border:0; display:block; background:transparent; transform-origin:0 0;}
+  .panzoom-on iframe{ cursor: grab; }
+  .panzoom-on iframe:active{ cursor: grabbing; }
+.hint{
+    position:absolute; right:16px; top:12px;
+    font-size:12px; color: var(--muted);
+    pointer-events:none; z-index:2;
+  }
+  template{display:none;}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="topbar">
+    <button class="tab active" data-key="Demand" type="button">Demand</button>
+    <button class="tab" data-key="User Story" type="button">User Story</button>
+    <button class="tab" data-key="Change Request" type="button">Change Request</button>
+    <button class="tab" data-key="Bug" type="button">Bug</button>
+    <button class="tab" data-key="Incident" type="button">Incident</button>
+    <button class="tab" data-key="Problem" type="button">Problem</button>
+
+    <div class="spacer"></div>
+     <button class="tab" id="btnFit" type="button">Fit to Screen</button>
+    <button class="tab" id="btnReset" type="button">Reset</button>
+  </div>
+
+  <div class="content">
+    <div class="hint"></div>
+    <iframe id="workflowFrame"></iframe>
+  </div>
+</div>
+
+<!-- ===========================
+     WORKFLOWS (PLAIN HTML)
+     (exact original files; edit here if you want)
+     =========================== -->
+<template id="wf_demand">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Demand Workflow </title>
+<style>
+  :root{
+    --bg0:#06070a;
+    --bg1:#0b0e13;
+    --text:#e9eef8;
+    --muted:#9aa6bd;
+    --card: rgba(0,0,0,.35);
+    --stroke: rgba(255,255,255,.10);
+    --accent:#f7d64a;
+    --ok:#38d87b;
+  }
+  html,body{height:100%; margin:0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    background:
+      radial-gradient(1200px 700px at 30% 70%, rgba(51,108,255,.18), transparent 60%),
+      radial-gradient(900px 550px at 75% 80%, rgba(255,136,55,.12), transparent 60%),
+      linear-gradient(180deg, var(--bg0), var(--bg1));
+    color:var(--text);
+  }
+  .wrap{max-width: 2000px; margin: 0 auto; padding: 18px 18px 24px;}
+  .topbar{display:flex; align-items:center; justify-content:flex-end; margin-bottom: 14px;}
+  
+  .controls{display:flex; gap:10px; align-items:center;}
+  .btn{
+    appearance:none; border:1px solid rgba(255,255,255,.10);
+    background: rgba(255,255,255,.04);
+    color: rgba(233,238,248,.85);
+    padding:10px 12px;
+    border-radius: 999px;
+    font-size:12.5px;
+    cursor:pointer;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    backdrop-filter: blur(10px);
+    user-select:none;
+  }
+  .btn:hover{border-color: rgba(247,214,74,.35); background: rgba(247,214,74,.08); color: rgba(247,214,74,.95);}
+  .btn:active{transform: translateY(1px);}
+  .btn.isOn{border-color: rgba(247,214,74,.45); background: rgba(247,214,74,.10); color: rgba(247,214,74,.98);}
+
+  .pill{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 14px;
+    border-radius:999px;
+    background: rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.08);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    backdrop-filter: blur(10px);
+    font-size:12.5px; color: rgba(233,238,248,.78);
+    user-select:none;
+  }
+  .dot{width:7px; height:7px; border-radius:50%; background: var(--accent); box-shadow: 0 0 16px rgba(247,214,74,.9);}
+  .card{
+    position: relative;
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,.08);
+    background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.02));
+    box-shadow: 0 28px 70px rgba(0,0,0,.55);
+    overflow:hidden;
+  }
+  .card::before{
+    content:"";
+    position:absolute; inset:0;
+    background:
+      radial-gradient(800px 500px at 30% 70%, rgba(66,132,255,.18), transparent 60%),
+      radial-gradient(700px 450px at 80% 80%, rgba(255,164,72,.12), transparent 60%);
+    opacity:.6;
+    pointer-events:none;
+  }
+  .cardInner{position:relative; padding:18px 18px 12px;}
+  h1{margin:0; font-size: 26px; letter-spacing:.2px;}
+  .subtitle{margin-top:6px; color: rgba(233,238,248,.65); font-size: 13px;}
+
+  .svgWrap{position:relative; padding: 4px 10px 18px; overflow:auto;}
+  svg{width:1700px; height:780px; display:block; max-width:none;}
+
+  .phaseLabel{
+    font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.35);
+  }
+  .phaseLabel.active{
+    fill: rgba(247,214,74,.96);
+  }
+  .phaseBg{
+    fill: rgba(255,255,255,.03);
+    stroke: rgba(255,255,255,.06);
+  }
+  .phaseBg.active{
+    fill: rgba(247,214,74,.14);
+    stroke: rgba(247,214,74,.38);
+  }
+
+  .rowLabel{
+    font-size:12px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.40);
+  }
+
+  .node-title{font-size:14px; font-weight:750; fill: var(--text);}
+  .node-sub{font-size:11px; fill: rgba(233,238,248,.55);}
+  .node-rect{
+    fill: var(--card);
+    stroke: rgba(255,255,255,.12);
+    stroke-width: 1.2;
+    rx: 14; ry: 14;
+    filter: url(#softGlow);
+  }
+  .node-rect.active{
+    stroke: rgba(247,214,74,.55);
+    filter: url(#activeGlow);
+  }
+  .connector{
+    fill:none;
+    stroke: rgba(233,238,248,.22);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+  }
+  .connector.active{ stroke: rgba(247,214,74,.52); }
+  .arrowHead{fill: rgba(233,238,248,.22);}
+
+  .popup{
+    position:absolute;
+    min-width: 260px;
+    max-width: 340px;
+    background: rgba(6,8,12,.82);
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 14px;
+    padding: 12px 12px 10px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.65);
+    backdrop-filter: blur(10px);
+    transform: translate(-50%, -110%);
+    opacity:0; pointer-events:none;
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  .popup.show{opacity:1; transform: translate(-50%, -118%);}
+  .popup h3{margin:0 0 8px; font-size: 14px;}
+  .check{display:flex; align-items:flex-start; gap:10px; margin:7px 0; color: rgba(233,238,248,.82); font-size:12.5px;}
+  .check .ic{
+    width:16px; height:16px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.18);
+    display:grid; place-items:center;
+    color: var(--ok);
+    flex:0 0 auto;
+  }
+  .check .ic svg{width:12px;height:12px}
+  .foot{margin-top:10px; font-size:11px; color: rgba(233,238,248,.45)}
+
+  .node-rect.completed{
+    stroke: rgba(34,197,94,.85);
+    filter: drop-shadow(0 0 10px rgba(34,197,94,.22));
+  }
+
+  .check.hidden{ opacity:0; transform: translateY(2px); max-height:0; margin-top:0; padding-top:0; padding-bottom:0; overflow:hidden; }
+  .check{ transition: opacity .22s ease, transform .22s ease, max-height .22s ease; max-height:48px; }
+  .check.pulse{ filter: drop-shadow(0 0 10px rgba(250,204,21,.25)); }
+  .check .txt{ opacity:.92; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    
+    <div class="topbar">
+      <div class="pill"><span class="dot"></span> Auto-run • Yellow dot follows the Demand process</div>
+      <div class="controls" role="group" aria-label="Flow controls">
+        <button id="btnAuto" class="btn" type="button" title="Auto-run from start">Auto-run</button>
+        <button id="btnPlay" class="btn" type="button" title="Play / Resume">Play</button>
+        <button id="btnPause" class="btn" type="button" title="Pause">Pause</button>
+        <button id="btnRestart" class="btn" type="button" title="Restart from beginning">Restart</button>
+      </div>
+    </div>
+
+
+    <div class="card">
+      <div class="cardInner">
+        <h1>Demand Workflow</h1>
+        <div class="subtitle"></div>
+      </div>
+
+      <div class="svgWrap" id="stage">
+        <svg id="wf" viewBox="0 0 1700 780" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Demand workflow diagram">
+          <defs>
+            <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="activeGlow" x="-40%" y="-40%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="8" result="b"/>
+              <feColorMatrix in="b" type="matrix" values="
+                1 0 0 0 0
+                0 1 0 0 0
+                0 0 1 0 0
+                0 0 0 0.75 0" result="c"/>
+              <feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" class="arrowHead"/>
+            </marker>
+          </defs>
+
+          <!-- Phase bar -->
+          <g id="phaseBar">
+            <rect id="bg_new" class="phaseBg" x="140" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_app" class="phaseBg" x="480" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_ana" class="phaseBg" x="820" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_imp" class="phaseBg" x="1160" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_cls" class="phaseBg" x="1490" y="42" width="190" height="38" rx="12" ry="12"/>
+
+            <text id="ph_new" text-anchor="middle" x="275" y="68" class="phaseLabel">New Request</text>
+            <text id="ph_app" text-anchor="middle" x="615" y="68" class="phaseLabel">Approval</text>
+            <text id="ph_ana" text-anchor="middle" x="955" y="68" class="phaseLabel">Analysis</text>
+            <text id="ph_imp" text-anchor="middle" x="1295" y="68" class="phaseLabel">Implement</text>
+            <text id="ph_cls" text-anchor="middle" x="1585" y="68" class="phaseLabel">Closed</text>
+          </g>
+
+          <!-- row separators -->
+          <line x1="110" y1="240" x2="1660" y2="240" stroke="rgba(255,255,255,.06)"/>
+          <line x1="110" y1="600" x2="1660" y2="600" stroke="rgba(255,255,255,.06)"/>
+
+          <!-- row labels -->
+          <g>
+            <text x="60" y="175" class="rowLabel" transform="rotate(-90 60 175)">Objective</text>
+            <text x="60" y="420" class="rowLabel" transform="rotate(-90 60 420)">Activities</text>
+            <text x="60" y="700" class="rowLabel" transform="rotate(-90 60 700)">Status</text>
+          </g>
+
+          <g id="edges"></g>
+          <g id="nodes"></g>
+
+          <circle id="runner" r="7" fill="var(--accent)" opacity="0.98" filter="url(#activeGlow)"></circle>
+        </svg>
+
+        <div id="popup" class="popup" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const NODES = [
+    // Objective
+    { id:'obj_new', x:140,  y:120, w:270, h:70, title:'Create new Demand', sub:'ServiceNow (Business requirement)',
+      checks:['Demand created in ServiceNow','Mandatory fields completed','Ticket ID generated'] },
+    { id:'obj_app', x:480,  y:120, w:270, h:70, title:'Approve Demand', sub:'Governance decision',
+      checks:['Approver identified','Decision captured (approve/reject)','Comments recorded'] },
+    { id:'obj_ana', x:820,  y:120, w:270, h:70, title:'Create User Stories', sub:'Requirements → User Stories',
+      checks:['Scope agreed','Acceptance criteria defined','Stories ready for build'] },
+    { id:'obj_imp', x:1160, y:120, w:270, h:70, title:'Develop & Test', sub:'Build → QA → UAT',
+      checks:['Code built','Tested','UAT sign-off and release done'] },
+    { id:'obj_cls', x:1490, y:120, w:190, h:70, title:'Close Demand', sub:'Completed',
+      checks:['Release date updated','Stakeholders informed','Demand closed'] },
+
+    // Activities
+    { id:'d_create',  x:140,  y:300, w:270, h:64, title:'Create new Demand', sub:'Submit',
+      checks:['Ticket raised','Mandatory fields validated','Routed to correct queue'] },
+    { id:'d_assess',  x:140,  y:390, w:270, h:64, title:'Assess the Demand', sub:'Screening',
+      checks:['Duplicate check','Owner/team assigned','Initial impact captured'] },
+    { id:'d_submit',  x:140,  y:480, w:270, h:64, title:'Submit for Approval', sub:'Approval queue',
+      checks:['Approver notified','Impact summary attached'] },
+
+    { id:'d_prioritize', x:480, y:300, w:270, h:64, title:'Prioritize Demands', sub:'Product backlog',
+      checks:['Priority set (P1–P4)'] },
+    { id:'d_approve',    x:480, y:390, w:270, h:64, title:'Approve Demand', sub:'Approved?',
+      checks:['Approval recorded','Move to analysis'] },
+
+    { id:'d_req', x:820, y:300, w:270, h:60, title:'Requirement analysis', sub:'Scope • Impact',
+      checks:['Scope defined','Impact assessed','Dependencies listed'] },
+    { id:'d_brd', x:820, y:380, w:270, h:60, title:'Prepare BRD', sub:'Document • Review',
+      checks:['BRD drafted','Reviewed with stakeholders'] },
+    { id:'d_sol', x:820, y:460, w:270, h:60, title:'Solution design', sub:'Design plan',
+      checks:['High-level design','Architecture review if needed'] },
+    { id:'d_us',  x:820, y:540, w:270, h:60, title:'Create User Stories', sub:'Azure DevOps',
+      checks:['AC added','Linked to demand','Backlog Groming Done','Assigned to backlog/sprint'] },
+
+    { id:'d_link',   x:1160, y:300, w:270, h:60, title:'Link User Stories', sub:'Traceability',
+      checks:['Demand ↔ story link','Epic/feature link'] },
+    { id:'d_dev',    x:1160, y:380, w:270, h:60, title:'Develop the code', sub:'Build',
+      checks:['Branch created','Build passes','Unit tests green'] },
+    { id:'d_test',   x:1160, y:460, w:270, h:60, title:'Test', sub:'QA',
+      checks:['Test plan executed','Defects triaged','Regression done'] },
+    { id:'d_uatrel', x:1160, y:540, w:270, h:60, title:'UAT & Release', sub:'Sign-off • Ship',
+      checks:['UAT sign-off received','Initiate CR process and Release Activites','Release completed'] },
+
+    { id:'d_update', x:1490, y:300, w:190, h:60, title:'Update Release Date', sub:'Notify stakeholders',
+      checks:['Release date updated','Stakeholders notified'] },
+    { id:'d_close',  x:1490, y:380, w:190, h:60, title:'Close the Demand', sub:'Demand closed',
+      checks:['Docs updated','Closure communicated'] },
+
+    // Status (kept, no connectors)
+    { id:'s_new', x:140,  y:650, w:270, h:70, title:'Submitted / Screening', sub:'ServiceNow',
+      checks:['Submitted','Screened'] },
+    { id:'s_app', x:480,  y:650, w:270, h:70, title:'Approval / Backlog', sub:'ServiceNow',
+      checks:['Approved','In product backlog'] },
+    { id:'s_ana', x:820,  y:650, w:270, h:70, title:'Requirements Analysis', sub:'ServiceNow',
+      checks:['Requirements analyzed'] },
+    { id:'s_imp', x:1160, y:650, w:270, h:70, title:'Implementation', sub:'ServiceNow',
+      checks:['In development/testing'] },
+    { id:'s_cls', x:1490, y:650, w:190, h:70, title:'Completed', sub:'ServiceNow',
+      checks:['Completed'] },
+  ];
+
+  const EDGES = [
+    ['obj_new','obj_app'], ['obj_app','obj_ana'], ['obj_ana','obj_imp'], ['obj_imp','obj_cls'],
+    ['d_create','d_assess'], ['d_assess','d_submit'], ['d_submit','d_prioritize'], ['d_prioritize','d_approve'],
+    ['d_approve','d_req'], ['d_req','d_brd'], ['d_brd','d_sol'], ['d_sol','d_us'],
+    ['d_us','d_link'], ['d_link','d_dev'], ['d_dev','d_test'], ['d_test','d_uatrel'],
+    ['d_uatrel','d_update'], ['d_update','d_close']
+  ];
+
+  const RUN = ['d_create','d_assess','d_submit','d_prioritize','d_approve','d_req','d_brd','d_sol','d_us','d_link','d_dev','d_test','d_uatrel','d_update','d_close'];
+
+  const svg = document.getElementById('wf');
+  const gNodes = document.getElementById('nodes');
+  const gEdges = document.getElementById('edges');
+  const runner = document.getElementById('runner');
+  const popup  = document.getElementById('popup');
+  const stage  = document.getElementById('stage');
+
+  const byId = Object.fromEntries(NODES.map(n => [n.id,n]));
+  const nodeEls = new Map();
+  const completed = new Set();
+  const edgeEls = [];
+
+  const PHASES = [
+    { minX:0,    maxX:445,  bg:'bg_new', label:'ph_new' },
+    { minX:445,  maxX:785,  bg:'bg_app', label:'ph_app' },
+    { minX:785,  maxX:1125, bg:'bg_ana', label:'ph_ana' },
+    { minX:1125, maxX:1440, bg:'bg_imp', label:'ph_imp' },
+    { minX:1440, maxX:1700, bg:'bg_cls', label:'ph_cls' },
+  ];
+  const phaseEls = PHASES.map(p => ({...p, bgEl:document.getElementById(p.bg), labelEl:document.getElementById(p.label)}));
+
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+  // --- Playback controller (Play/Pause/Auto-run/Restart) ---
+  const ctrl = {
+    isPaused: false,
+    isRunning: false,
+    wantAuto: true,
+    cancelToken: 0, // increments to cancel loops
+    currentStep: 0,
+    inMotion: false,
+  };
+
+  function waitUntilUnpaused(){
+    return new Promise(resolve => {
+      const tick = () => {
+        if (!ctrl.isPaused) return resolve();
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+
+  async function pausibleSleep(ms){
+    const start = performance.now();
+    while (performance.now() - start < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+
+  function mk(tag, attrs={}, parent=null){
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+  function center(n){ return {x:n.x + n.w/2, y:n.y + n.h/2}; }
+  function outPoint(a,b){
+    const ac=center(a), bc=center(b);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:a.x+a.w, y:ac.y} : {x:a.x, y:ac.y};
+    return dy>=0 ? {x:ac.x, y:a.y+a.h} : {x:ac.x, y:a.y};
+  }
+  function inPoint(a,b){
+    const bc=center(b), ac=center(a);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:b.x, y:bc.y} : {x:b.x+b.w, y:bc.y};
+    return dy>=0 ? {x:bc.x, y:b.y} : {x:bc.x, y:b.y+b.h};
+  }
+  function orthoRoundedPath(p1,p2, opts){
+    const r = (opts && opts.r) || 16;
+    const trunkX = (opts && typeof opts.trunkX === 'number') ? opts.trunkX : null;
+
+    if (trunkX !== null){
+      // Route: p1 -> (trunkX, p1.y) -> (trunkX, p2.y) -> p2  (two rounded corners)
+      const xA = trunkX, yA = p1.y;
+      const xB = trunkX, yB = p2.y;
+
+      const dir1 = Math.sign(xA - p1.x) || 1;
+      const dir2 = Math.sign(yB - yA) || 1;
+      const dir3 = Math.sign(p2.x - xB) || 1;
+      const dir4 = Math.sign(yB - yA) || 1;
+
+      const rx1 = Math.min(r, Math.abs(xA - p1.x) * 0.45);
+      const ry1 = Math.min(r, Math.abs(yB - yA) * 0.45);
+      const rx2 = Math.min(r, Math.abs(p2.x - xB) * 0.45);
+      const ry2 = ry1;
+
+      const cc1x = xA - dir1 * rx1;
+      const cc2y = yA + dir2 * ry1;
+      const cc3y = yB - dir4 * ry2;
+      const cc4x = xB + dir3 * rx2;
+
+      return `M ${p1.x} ${p1.y}
+              L ${cc1x} ${yA}
+              Q ${xA} ${yA} ${xA} ${cc2y}
+              L ${xB} ${cc3y}
+              Q ${xB} ${yB} ${cc4x} ${yB}
+              L ${p2.x} ${p2.y}`.replace(/\s+/g,' ');
+    }
+
+    // Fallback legacy mid routing (used for same-column edges)
+    const dx=p2.x-p1.x, dy=p2.y-p1.y;
+    const midX=p1.x+dx*0.55, midY=p1.y+dy*0.55;
+    const horizFirst = Math.abs(dx) >= Math.abs(dy);
+    if (horizFirst){
+      const x1=midX, y1=p1.y, x2=midX, y2=p2.y;
+      const sgnY=(y2-y1)>=0?1:-1, sgnX=(p2.x-x2)>=0?1:-1;
+      const c1=Math.abs(x1-p1.x)<r ? p1.x : x1 - r*Math.sign(x1-p1.x);
+      const c2=Math.abs(y2-y1)<r ? y1 : y1 + r*sgnY;
+      const c3=Math.abs(y2-y1)<r ? y2 : y2 - r*sgnY;
+      const c4=Math.abs(p2.x-x2)<r ? x2 : x2 + r*sgnX;
+      return `M ${p1.x} ${p1.y} L ${c1} ${p1.y} Q ${x1} ${p1.y} ${x1} ${c2} L ${x2} ${c3} Q ${x2} ${y2} ${c4} ${y2} L ${p2.x} ${p2.y}`;
+    } else {
+      const x1=p1.x, y1=midY, x2=p2.x, y2=midY;
+      const sgnX=(x2-x1)>=0?1:-1, sgnY=(p2.y-y2)>=0?1:-1;
+      const c1=Math.abs(y1-p1.y)<r ? p1.y : y1 - r*Math.sign(y1-p1.y);
+      const c2=Math.abs(x2-x1)<r ? x1 : x1 + r*sgnX;
+      const c3=Math.abs(x2-x1)<r ? x2 : x2 - r*sgnX;
+      const c4=Math.abs(p2.y-y2)<r ? y2 : y2 + r*sgnY;
+      return `M ${p1.x} ${p1.y} L ${p1.x} ${c1} Q ${p1.x} ${y1} ${c2} ${y1} L ${c3} ${y2} Q ${x2} ${y2} ${x2} ${c4} L ${p2.x} ${p2.y}`;
+    }
+  }
+
+  // Draw nodes (NO 3-dot badges anymore)
+  for (const n of NODES){
+    const g = mk('g', { 'data-id': n.id }, gNodes);
+    mk('rect', { x:n.x, y:n.y, width:n.w, height:n.h, class:'node-rect' }, g);
+    mk('text', { x:n.x+18, y:n.y+28, class:'node-title' }, g).textContent = n.title;
+    mk('text', { x:n.x+18, y:n.y+48, class:'node-sub' }, g).textContent = n.sub || '';
+    nodeEls.set(n.id, g);
+  }
+
+
+    // --- True multi-lane routing (Use A): lane per SOURCE node for each column transition ---
+  const COLS = [
+    {name:'new', min:0, max:460},
+    {name:'app', min:460, max:800},
+    {name:'ana', min:800, max:1140},
+    {name:'imp', min:1140, max:1480},
+    {name:'cls', min:1480, max:99999},
+  ];
+  function colOf(node){
+    const cx = node.x + node.w/2;
+    const c = COLS.find(x => cx >= x.min && cx < x.max);
+    return c ? c.name : 'unk';
+  }
+  const laneByTransitionAndSource = new Map(); // "fromCol->toCol|fromId" => laneIndex
+  const laneCountByTransition = new Map();     // "fromCol->toCol" => count
+  const LANE_SPACING = 40; // big spacing so trunks never touch
+  function laneIndexFor(fromCol, toCol, fromId){
+    const tKey = `${fromCol}->${toCol}`;
+    const key = `${tKey}|${fromId}`;
+    if (laneByTransitionAndSource.has(key)) return laneByTransitionAndSource.get(key);
+    const n = laneCountByTransition.get(tKey) || 0;
+    laneCountByTransition.set(tKey, n+1);
+    laneByTransitionAndSource.set(key, n);
+    return n;
+  }
+  function laneOffset(idx){
+    if (idx === 0) return 0;
+    const k = Math.ceil(idx/2);
+    const sign = (idx % 2 === 1) ? 1 : -1;
+    return sign * k * LANE_SPACING;
+  }
+
+// Draw edges
+  for (const [aId,bId] of EDGES){
+    const a = byId[aId], b = byId[bId];
+    if (!a || !b) continue;
+
+    const p1 = outPoint(a,b), p2 = inPoint(a,b);
+    const fromCol = colOf(a);
+    const toCol   = colOf(b);
+
+    let d;
+    if (fromCol !== toCol){
+      // Use A: lane chosen by SOURCE node (aId) for each transition
+      const idx = laneIndexFor(fromCol, toCol, aId);
+      const off = laneOffset(idx);
+
+      // Choose a trunkX between the two columns, clamped so it never runs through boxes
+      const minX = Math.min(p1.x, p2.x) + 44;
+      const maxX = Math.max(p1.x, p2.x) - 44;
+      const base = (p1.x + p2.x) / 2;
+      const trunkX = Math.max(minX, Math.min(maxX, base + off));
+
+      d = orthoRoundedPath(p1,p2,{trunkX, r:16});
+    } else {
+      // Same column: keep simple (no trunk)
+      d = orthoRoundedPath(p1,p2,{r:16});
+    }
+
+    const path = mk('path', { d, class:'connector', markerEnd:'url(#arrow)' }, gEdges);
+    path.dataset.from = aId; path.dataset.to = bId;
+    edgeEls.push(path);
+  }
+
+  function clearPhase(){ phaseEls.forEach(p => { p.bgEl?.classList.remove('active'); p.labelEl?.classList.remove('active'); }); }
+  function setPhaseForNode(node){
+    if (!node) return;
+    const cx = node.x + node.w/2;
+    const p = phaseEls.find(ph => cx >= ph.minX && cx < ph.maxX);
+    clearPhase();
+    if (p){ p.bgEl?.classList.add('active'); p.labelEl?.classList.add('active'); }
+  }
+
+  function setPopup(node){
+    if (!node || !node.checks || !node.checks.length) { popup.classList.remove('show'); return; }
+
+    // Build popup with checks hidden initially; we reveal them progressively during the 5s pause
+    const checks = Array.isArray(node.checks) ? node.checks : [];
+    popup.innerHTML =
+      `<h3>${node.title}</h3>` +
+      checks.map((t,i) => `
+        <div class="check hidden" data-idx="${i}">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="txt">${t}</div>
+        </div>`).join('') +
+      `<div class="foot"></div>`;
+
+    const x = node.x + node.w/2, y = node.y + 8;
+    const pt = svg.createSVGPoint(); pt.x=x; pt.y=y;
+    const sp = pt.matrixTransform(svg.getScreenCTM());
+    const rect = stage.getBoundingClientRect();
+    let left = sp.x - rect.left + 18;
+    let top  = sp.y - rect.top + 16;
+
+    popup.style.left = left + 'px';
+    popup.style.top  = top  + 'px';
+    popup.classList.add('show');
+  }
+
+  function resetPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.add('hidden'));
+  }
+
+  function showPopupCheck(idx){
+    const el = popup.querySelector(`.check[data-idx="${idx}"]`);
+    if (!el) return;
+    el.classList.remove('hidden');
+    // subtle focus pulse
+    el.classList.add('pulse');
+    setTimeout(()=>el.classList.remove('pulse'), 220);
+  }
+
+  function showAllPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.remove('hidden'));
+  }
+
+  function clearActive(){
+    clearPhase();
+    document.querySelectorAll('.node-rect.active').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.connector.active').forEach(el => el.classList.remove('active'));
+  }
+  function activateNode(id){
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (r) r.classList.add('active');
+    // if already completed, keep completed styling
+    if (completed.has(id)){
+      g?.classList.add('completed');
+      r?.classList.add('completed');
+    }
+  }
+  function markCompleted(id){
+    if (!id) return;
+    completed.add(id);
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (g) g.classList.add('completed');
+    if (r) r.classList.add('completed');
+    showAllPopupChecks();
+  }
+
+  async function waitMs(ms, localToken){
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+  async function revealChecksDuringPause(id, node, localToken, totalMs=5000){
+    const checks = Array.isArray(node?.checks) ? node.checks : [];
+    const shown = Math.min(checks.length, 6);
+    if (shown <= 0){
+      await waitMs(totalMs, localToken);
+      return;
+    }
+
+    // spread ticks across the pause (tick… tick… tick…)
+    const gap = totalMs / (shown + 1);
+    for (let i=0;i<shown;i++){
+      await waitMs(gap, localToken);
+      showPopupCheck(i);
+    }
+    await waitMs(gap, localToken);
+  }
+
+
+  function activateEdge(aId,bId){
+    const p = edgeEls.find(e => e.dataset.from === aId && e.dataset.to === bId);
+    if (p) p.classList.add('active');
+    return p || null;
+  }
+  async function moveAlong(path, durationMs, localToken){
+    const len = path.getTotalLength();
+    const start = performance.now();
+    const p0 = path.getPointAtLength(0);
+    runner.setAttribute('cx', p0.x); runner.setAttribute('cy', p0.y);
+    return new Promise((resolve, reject) => {
+      function tick(now){
+        if (ctrl.cancelToken !== localToken) return reject(new Error("cancelled"));
+        if (ctrl.isPaused) return requestAnimationFrame(tick);
+        const t = Math.min(1, (now - start) / durationMs);
+        const p = path.getPointAtLength(len * t);
+        runner.setAttribute('cx', p.x); runner.setAttribute('cy', p.y);
+        if (t >= 1) resolve(); else requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  async function run(fromStep=0){
+    const localToken = ++ctrl.cancelToken;
+    ctrl.isRunning = true;
+    ctrl.currentStep = Math.max(0, Math.min(RUN.length-1, fromStep));
+
+    // small settle
+    await sleep(200);
+
+    for (let i = ctrl.currentStep; i < RUN.length; i++){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      ctrl.currentStep = i;
+
+      const id = RUN[i], node = byId[id];
+      clearActive();
+      activateNode(id);
+      setPhaseForNode(node);
+      setPopup(node);
+
+      // wait 5 sec, but pause-able
+      while (true){
+        if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+        if (!ctrl.isPaused) break;
+        await new Promise(r => requestAnimationFrame(r));
+      }
+            // 5 seconds pause with progressive ticks (Visio-like)
+      await revealChecksDuringPause(id, node, localToken, 5000);
+
+      const nextId = RUN[i+1];
+      if (!nextId) break;
+
+      popup.classList.remove('show');
+      // mark current step as completed (show green checks)
+      markCompleted(id);
+      const path = edgeEls.find(p => p.dataset.from === id && p.dataset.to === nextId);
+      if (!path) continue;
+
+      activateEdge(id, nextId);
+      await moveAlong(path, 1700, localToken);
+      await new Promise(r => setTimeout(r, 140));
+    }
+
+    popup.classList.remove('show');
+    clearPhase();
+    ctrl.isRunning = false;
+  }
+
+  
+  // --- UI wiring ---
+  const btnAuto = document.getElementById('btnAuto');
+  const btnPlay = document.getElementById('btnPlay');
+  const btnPause = document.getElementById('btnPause');
+  const btnRestart = document.getElementById('btnRestart');
+
+  function setBtnState(){
+    btnAuto?.classList.toggle('isOn', ctrl.wantAuto);
+    btnPause?.classList.toggle('isOn', ctrl.isPaused);
+  }
+  setBtnState();
+
+  btnAuto?.addEventListener('click', () => {
+    ctrl.wantAuto = true;
+    ctrl.isPaused = false;
+    setBtnState();
+    // restart autorun from beginning
+    ctrl.cancelToken++;
+    run(0).catch(()=>{});
+  });
+
+  btnPlay?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    // resume: if not running, start from current step
+    if (!ctrl.isRunning){
+      run(ctrl.currentStep || 0).catch(()=>{});
+    }
+  });
+
+  btnPause?.addEventListener('click', () => {
+    ctrl.isPaused = true;
+    ctrl.wantAuto = false;
+    setBtnState();
+  });
+
+  btnRestart?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    ctrl.cancelToken++;
+    run(0).catch(()=>{});
+  });
+
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => run(0).catch(()=>{}));
+  } else { run(0).catch(()=>{}); }
+})();
+</script>
+</body>
+</html>
+
+</template>
+<template id="wf_user_story">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>User Story Workflow</title>
+<style>
+  :root{
+    --bg0:#06070a;
+    --bg1:#0b0e13;
+    --text:#e9eef8;
+    --muted:#9aa6bd;
+    --card: rgba(0,0,0,.35);
+    --stroke: rgba(255,255,255,.10);
+    --accent:#f7d64a;
+    --ok:#38d87b;
+  }
+  html,body{height:100%; margin:0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    background:
+      radial-gradient(1200px 700px at 30% 70%, rgba(51,108,255,.18), transparent 60%),
+      radial-gradient(900px 550px at 75% 80%, rgba(255,136,55,.12), transparent 60%),
+      linear-gradient(180deg, var(--bg0), var(--bg1));
+    color:var(--text);
+  }
+  .wrap{max-width: 2000px; margin: 0 auto; padding: 18px 18px 24px;}
+  .topbar{display:flex; align-items:center; justify-content:flex-end; margin-bottom: 14px;}
+  
+  .controls{display:flex; gap:10px; align-items:center;}
+  .btn{
+    appearance:none; border:1px solid rgba(255,255,255,.10);
+    background: rgba(255,255,255,.04);
+    color: rgba(233,238,248,.85);
+    padding:10px 12px;
+    border-radius: 999px;
+    font-size:12.5px;
+    cursor:pointer;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    backdrop-filter: blur(10px);
+    user-select:none;
+  }
+  .btn:hover{border-color: rgba(247,214,74,.35); background: rgba(247,214,74,.08); color: rgba(247,214,74,.95);}
+  .btn:active{transform: translateY(1px);}
+  .btn.isOn{border-color: rgba(247,214,74,.45); background: rgba(247,214,74,.10); color: rgba(247,214,74,.98);}
+
+  .pill{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 14px;
+    border-radius:999px;
+    background: rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.08);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    backdrop-filter: blur(10px);
+    font-size:12.5px; color: rgba(233,238,248,.78);
+    user-select:none;
+  }
+  .dot{width:7px; height:7px; border-radius:50%; background: var(--accent); box-shadow: 0 0 16px rgba(247,214,74,.9);}
+  .card{
+    position: relative;
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,.08);
+    background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.02));
+    box-shadow: 0 28px 70px rgba(0,0,0,.55);
+    overflow:hidden;
+  }
+  .card::before{
+    content:"";
+    position:absolute; inset:0;
+    background:
+      radial-gradient(800px 500px at 30% 70%, rgba(66,132,255,.18), transparent 60%),
+      radial-gradient(700px 450px at 80% 80%, rgba(255,164,72,.12), transparent 60%);
+    opacity:.6;
+    pointer-events:none;
+  }
+  .cardInner{position:relative; padding:18px 18px 12px;}
+  h1{margin:0; font-size: 26px; letter-spacing:.2px;}
+  .subtitle{margin-top:6px; color: rgba(233,238,248,.65); font-size: 13px;}
+
+  .svgWrap{position:relative; padding: 4px 10px 18px; overflow:auto;}
+  svg{width:1700px; height:780px; display:block; max-width:none;}
+
+  .phaseLabel{
+    font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.35);
+  }
+  .phaseLabel.active{
+    fill: rgba(247,214,74,.96);
+  }
+  .phaseBg{
+    fill: rgba(255,255,255,.03);
+    stroke: rgba(255,255,255,.06);
+  }
+  .phaseBg.active{
+    fill: rgba(247,214,74,.14);
+    stroke: rgba(247,214,74,.38);
+  }
+
+  .rowLabel{
+    font-size:12px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.40);
+  }
+
+  .node-title{font-size:14px; font-weight:750; fill: var(--text);}
+  .node-sub{font-size:11px; fill: rgba(233,238,248,.55);}
+  .node-rect{
+    fill: var(--card);
+    stroke: rgba(255,255,255,.12);
+    stroke-width: 1.2;
+    rx: 14; ry: 14;
+    filter: url(#softGlow);
+  }
+  .node-rect.active{
+    stroke: rgba(247,214,74,.55);
+    filter: url(#activeGlow);
+  }
+  .connector{
+    fill:none;
+    stroke: rgba(233,238,248,.22);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+  }
+  .connector.active{ stroke: rgba(247,214,74,.52); }
+  .arrowHead{fill: rgba(233,238,248,.22);}
+
+  .popup{
+    position:absolute;
+    min-width: 260px;
+    max-width: 340px;
+    background: rgba(6,8,12,.82);
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 14px;
+    padding: 12px 12px 10px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.65);
+    backdrop-filter: blur(10px);
+    transform: translate(-50%, -110%);
+    opacity:0; pointer-events:none;
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  .popup.show{opacity:1; transform: translate(-50%, -118%);}
+  .popup h3{margin:0 0 8px; font-size: 14px;}
+  .check{display:flex; align-items:flex-start; gap:10px; margin:7px 0; color: rgba(233,238,248,.82); font-size:12.5px;}
+  .check .ic{
+    width:16px; height:16px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.18);
+    display:grid; place-items:center;
+    color: var(--ok);
+    flex:0 0 auto;
+  }
+  .check .ic svg{width:12px;height:12px}
+  .foot{margin-top:10px; font-size:11px; color: rgba(233,238,248,.45)}
+
+  .node-rect.completed{
+    stroke: rgba(34,197,94,.85);
+    filter: drop-shadow(0 0 10px rgba(34,197,94,.22));
+  }
+
+  .check.hidden{ opacity:0; transform: translateY(2px); max-height:0; margin-top:0; padding-top:0; padding-bottom:0; overflow:hidden; }
+  .check{ transition: opacity .22s ease, transform .22s ease, max-height .22s ease; max-height:48px; }
+  .check.pulse{ filter: drop-shadow(0 0 10px rgba(250,204,21,.25)); }
+  .check .txt{ opacity:.92; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    
+    <div class="topbar">
+      <div class="pill"><span class="dot"></span> Auto-run • Yellow dot follows the User Story process</div>
+      <div class="controls" role="group" aria-label="Flow controls">
+        <button id="btnAuto" class="btn" type="button" title="Auto-run from start">Auto-run</button>
+        <button id="btnPlay" class="btn" type="button" title="Play / Resume">Play</button>
+        <button id="btnPause" class="btn" type="button" title="Pause">Pause</button>
+        <button id="btnRestart" class="btn" type="button" title="Restart from beginning">Restart</button>
+      </div>
+    </div>
+
+
+    <div class="card">
+      <div class="cardInner">
+        <h1>User Story Workflow</h1>
+        <div class="subtitle"></div>
+      </div>
+
+      <div class="svgWrap" id="stage">
+        <svg id="wf" viewBox="0 0 1700 840" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Demand workflow diagram">
+          <defs>
+            <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="activeGlow" x="-40%" y="-40%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="8" result="b"/>
+              <feColorMatrix in="b" type="matrix" values="
+                1 0 0 0 0
+                0 1 0 0 0
+                0 0 1 0 0
+                0 0 0 0.75 0" result="c"/>
+              <feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" class="arrowHead"/>
+            </marker>
+          </defs>
+
+          <!-- Phase bar -->
+          <g id="phaseBar">
+            <rect id="bg_new" class="phaseBg" x="140" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_app" class="phaseBg" x="480" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_ana" class="phaseBg" x="820" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_imp" class="phaseBg" x="1160" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_cls" class="phaseBg" x="1490" y="42" width="270" height="38" rx="12" ry="12"/>
+
+            <text id="ph_new" text-anchor="middle" x="275" y="68" class="phaseLabel">New Request</text>
+            <text id="ph_app" text-anchor="middle" x="615" y="68" class="phaseLabel">Development</text>
+            <text id="ph_ana" text-anchor="middle" x="955" y="68" class="phaseLabel">Testing</text>
+            <text id="ph_imp" text-anchor="middle" x="1295" y="68" class="phaseLabel">UAT</text>
+            <text id="ph_cls" text-anchor="middle" x="1620" y="68" class="phaseLabel">Release</text>
+          </g>
+
+          <!-- row separators -->
+          <line x1="110" y1="240" x2="1660" y2="240" stroke="rgba(255,255,255,.06)"/>
+          <line x1="110" y1="600" x2="1660" y2="600" stroke="rgba(255,255,255,.06)"/>
+
+          <!-- row labels -->
+          <g>
+            <text x="60" y="175" class="rowLabel" transform="rotate(-90 60 175)">Objective</text>
+            <text x="60" y="420" class="rowLabel" transform="rotate(-90 60 420)">Activities</text>
+            <text x="60" y="700" class="rowLabel" transform="rotate(-90 60 700)">Status</text>
+          </g>
+
+          <g id="edges"></g>
+          <g id="nodes"></g>
+
+          <circle id="runner" r="7" fill="var(--accent)" opacity="0.98" filter="url(#activeGlow)"></circle>
+        </svg>
+
+        <div id="popup" class="popup" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  
+  const NODES = [
+    { id:'obj_new', x:140,  y:120, w:270, h:70, title:'Create new User Story', sub:'Azure DevOps (Demand / Problem trigger)',
+      checks:['User story created in Azure DevOps','Acceptance criteria captured','Priority / owner assigned'] },
+    { id:'obj_dev', x:480,  y:120, w:270, h:70, title:'Develop User Story', sub:'Build + review + deploy to test',
+      checks:['Dev work completed','Code review completed','Build deployed to test'] },
+    { id:'obj_test', x:820,  y:120, w:270, h:70, title:'Test User Story', sub:'Test cases + execution',
+      checks:['Test cases prepared','Execution completed','Defects logged / tracked'] },
+    { id:'obj_uat', x:1160,  y:120, w:270, h:70, title:'Perform UAT', sub:'Feedback + sign-off',
+      checks:['UAT feedback received','Sign-off recorded','Release readiness confirmed'] },
+    { id:'obj_rel', x:1490,  y:120, w:270, h:70, title:'Deploy to Production', sub:'Release + close',
+      checks:['Release notes prepared','Change request created','User story closed'] },
+    { id:'us_groom', x:140,  y:300, w:270, h:64, title:'Grooming & Story Points', sub:'Refine scope',
+      checks:['Requirements clarified','Story points agreed','Dependencies noted'] },
+    { id:'us_sprint', x:140,  y:390, w:270, h:64, title:'Sprint Planning', sub:'Commit',
+      checks:['Sprint capacity confirmed','Work committed','Owners assigned'] },
+    { id:'us_busapp', x:140,  y:480, w:270, h:64, title:'Business Approval', sub:'If required',
+      checks:['Approver notified','Approval recorded','Go-ahead confirmed'] },
+    { id:'us_devcode', x:480,  y:300, w:270, h:64, title:'Develop code & Unit Testing', sub:'Implementation',
+      checks:['Code changes completed','Unit tests passed','Build green'] },
+    { id:'us_coderev', x:480,  y:390, w:270, h:64, title:'Perform Code Review', sub:'PR review',
+      checks:['PR raised','Review completed','Findings resolved'] },
+    { id:'us_deploytest', x:480,  y:480, w:270, h:64, title:'Deploy to Test', sub:'Test environment',
+      checks:['Package deployed','Smoke Test passed','Ready for QA'] },
+    { id:'us_tc', x:820,  y:300, w:270, h:64, title:'Test case creation', sub:'QA planning',
+      checks:['Test scenarios defined','Test data identified','Test Case Reviewed'] },
+    { id:'us_exec', x:820,  y:380, w:270, h:64, title:'Execute Test Cases', sub:'Run tests',
+      checks:['Execution completed','Results captured','Evidence stored'] },
+    { id:'us_bugs', x:820,  y:460, w:270, h:64, title:'Raise Bugs', sub:'Bugs',
+      checks:['Bugs logged','Severity set','Assigned to owner'] },
+    { id:'us_demo', x:820,  y:540, w:270, h:64, title:'Demo User Stories', sub:'Stakeholder demo',
+      checks:['Demo scheduled','Demo completed','Feedback captured'] },
+    { id:'us_uat', x:1160,  y:300, w:270, h:64, title:'Receive UAT feedback & signoff', sub:'UAT',
+      checks:['UAT feedback received','Issues triaged','Sign-off obtained'] },
+    { id:'us_relnotes', x:1490,  y:300, w:270, h:64, title:'Prepare Technical Release Notes', sub:'Release notes',
+      checks:['Technical release notes prepared','Known issues documented','Release plan ready'] },
+    { id:'us_createcr', x:1490,  y:390, w:270, h:64, title:'Create CR via DevOps pipeline', sub:'Change control',
+      checks:['CR created','Approvals initiated','Schedule confirmed','Release Completed'] },
+    { id:'us_close', x:1490,  y:480, w:270, h:64, title:'Close CR & User Story', sub:'Closure',
+      checks:['Status updated','Artifacts linked','Closure confirmed'] },
+    { id:'s_new', x:140,  y:650, w:270, h:70, title:'New / Ready for Sprint', sub:'Azure DevOps',
+      checks:['Status updated','Work queued'] },
+    { id:'s_dev', x:480,  y:650, w:270, h:70, title:'In Development / Review', sub:'Azure DevOps',
+      checks:['Status updated','Blocked flagged if any'] },
+    { id:'s_test', x:820,  y:650, w:270, h:70, title:'In Testing / Ready for UAT', sub:'Azure DevOps',
+      checks:['QA status updated','Defects linked'] },
+    { id:'s_uat', x:1160,  y:650, w:270, h:70, title:'UAT Approved', sub:'Azure DevOps',
+      checks:['Sign-off stored','Ready for release'] },
+    { id:'s_rel', x:1490,  y:650, w:270, h:70, title:'Ready for Release / Closed', sub:'Azure DevOps',
+      checks:['Release tracked','Closure recorded'] }
+  ];
+
+    const EDGES = [
+    ['obj_new','obj_dev'], ['obj_dev','obj_test'], ['obj_test','obj_uat'], ['obj_uat','obj_rel'], ['us_groom','us_sprint'], ['us_sprint','us_busapp'], ['us_busapp','us_devcode'], ['us_devcode','us_coderev'], ['us_coderev','us_deploytest'], ['us_deploytest','us_tc'], ['us_tc','us_exec'], ['us_exec','us_bugs'], ['us_bugs','us_demo'], ['us_demo','us_uat'], ['us_uat','us_relnotes'], ['us_relnotes','us_createcr'], ['us_createcr','us_close']
+  ];
+
+    const RUN = ['us_groom','us_sprint','us_busapp','us_devcode','us_coderev','us_deploytest','us_tc','us_exec','us_bugs','us_demo','us_uat','us_relnotes','us_createcr','us_close'];
+
+  const svg = document.getElementById('wf');
+  const gNodes = document.getElementById('nodes');
+  const gEdges = document.getElementById('edges');
+  const runner = document.getElementById('runner');
+  const popup  = document.getElementById('popup');
+  const stage  = document.getElementById('stage');
+
+  const byId = Object.fromEntries(NODES.map(n => [n.id,n]));
+  const nodeEls = new Map();
+  const completed = new Set();
+  const edgeEls = [];
+
+  const PHASES = [
+    {key:'new',  bg:'bg_new', label:'ph_new', minX:0,   maxX:460},
+    {key:'dev',  bg:'bg_app', label:'ph_app', minX:460, maxX:800},
+    {key:'test', bg:'bg_ana', label:'ph_ana', minX:800, maxX:1140},
+    {key:'uat',  bg:'bg_imp', label:'ph_imp', minX:1140,maxX:1480},
+    {key:'rel',  bg:'bg_cls', label:'ph_cls', minX:1480,maxX:99999},
+  ];
+  const phaseEls = PHASES.map(p => ({...p, bgEl:document.getElementById(p.bg), labelEl:document.getElementById(p.label)}));
+
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+  // --- Playback controller (Play/Pause/Auto-run/Restart) ---
+  const ctrl = {
+    isPaused: false,
+    isRunning: false,
+    wantAuto: true,
+    cancelToken: 0, // increments to cancel loops
+    currentStep: 0,
+    inMotion: false,
+  };
+
+  function waitUntilUnpaused(){
+    return new Promise(resolve => {
+      const tick = () => {
+        if (!ctrl.isPaused) return resolve();
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+
+  async function pausibleSleep(ms){
+    const start = performance.now();
+    while (performance.now() - start < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+
+  function mk(tag, attrs={}, parent=null){
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+  function center(n){ return {x:n.x + n.w/2, y:n.y + n.h/2}; }
+  function outPoint(a,b){
+    const ac=center(a), bc=center(b);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:a.x+a.w, y:ac.y} : {x:a.x, y:ac.y};
+    return dy>=0 ? {x:ac.x, y:a.y+a.h} : {x:ac.x, y:a.y};
+  }
+  function inPoint(a,b){
+    const bc=center(b), ac=center(a);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:b.x, y:bc.y} : {x:b.x+b.w, y:bc.y};
+    return dy>=0 ? {x:bc.x, y:b.y} : {x:bc.x, y:b.y+b.h};
+  }
+  function orthoRoundedPath(p1,p2, opts){
+    const r = (opts && opts.r) || 16;
+    const trunkX = (opts && typeof opts.trunkX === 'number') ? opts.trunkX : null;
+
+    if (trunkX !== null){
+      // Route: p1 -> (trunkX, p1.y) -> (trunkX, p2.y) -> p2  (two rounded corners)
+      const xA = trunkX, yA = p1.y;
+      const xB = trunkX, yB = p2.y;
+
+      const dir1 = Math.sign(xA - p1.x) || 1;
+      const dir2 = Math.sign(yB - yA) || 1;
+      const dir3 = Math.sign(p2.x - xB) || 1;
+      const dir4 = Math.sign(yB - yA) || 1;
+
+      const rx1 = Math.min(r, Math.abs(xA - p1.x) * 0.45);
+      const ry1 = Math.min(r, Math.abs(yB - yA) * 0.45);
+      const rx2 = Math.min(r, Math.abs(p2.x - xB) * 0.45);
+      const ry2 = ry1;
+
+      const cc1x = xA - dir1 * rx1;
+      const cc2y = yA + dir2 * ry1;
+      const cc3y = yB - dir4 * ry2;
+      const cc4x = xB + dir3 * rx2;
+
+      return `M ${p1.x} ${p1.y}
+              L ${cc1x} ${yA}
+              Q ${xA} ${yA} ${xA} ${cc2y}
+              L ${xB} ${cc3y}
+              Q ${xB} ${yB} ${cc4x} ${yB}
+              L ${p2.x} ${p2.y}`.replace(/\s+/g,' ');
+    }
+
+    // Fallback legacy mid routing (used for same-column edges)
+    const dx=p2.x-p1.x, dy=p2.y-p1.y;
+    const midX=p1.x+dx*0.55, midY=p1.y+dy*0.55;
+    const horizFirst = Math.abs(dx) >= Math.abs(dy);
+    if (horizFirst){
+      const x1=midX, y1=p1.y, x2=midX, y2=p2.y;
+      const sgnY=(y2-y1)>=0?1:-1, sgnX=(p2.x-x2)>=0?1:-1;
+      const c1=Math.abs(x1-p1.x)<r ? p1.x : x1 - r*Math.sign(x1-p1.x);
+      const c2=Math.abs(y2-y1)<r ? y1 : y1 + r*sgnY;
+      const c3=Math.abs(y2-y1)<r ? y2 : y2 - r*sgnY;
+      const c4=Math.abs(p2.x-x2)<r ? x2 : x2 + r*sgnX;
+      return `M ${p1.x} ${p1.y} L ${c1} ${p1.y} Q ${x1} ${p1.y} ${x1} ${c2} L ${x2} ${c3} Q ${x2} ${y2} ${c4} ${y2} L ${p2.x} ${p2.y}`;
+    } else {
+      const x1=p1.x, y1=midY, x2=p2.x, y2=midY;
+      const sgnX=(x2-x1)>=0?1:-1, sgnY=(p2.y-y2)>=0?1:-1;
+      const c1=Math.abs(y1-p1.y)<r ? p1.y : y1 - r*Math.sign(y1-p1.y);
+      const c2=Math.abs(x2-x1)<r ? x1 : x1 + r*sgnX;
+      const c3=Math.abs(x2-x1)<r ? x2 : x2 - r*sgnX;
+      const c4=Math.abs(p2.y-y2)<r ? y2 : y2 + r*sgnY;
+      return `M ${p1.x} ${p1.y} L ${p1.x} ${c1} Q ${p1.x} ${y1} ${c2} ${y1} L ${c3} ${y2} Q ${x2} ${y2} ${x2} ${c4} L ${p2.x} ${p2.y}`;
+    }
+  }
+
+  // Draw nodes (NO 3-dot badges anymore)
+  for (const n of NODES){
+    const g = mk('g', { 'data-id': n.id }, gNodes);
+    mk('rect', { x:n.x, y:n.y, width:n.w, height:n.h, class:'node-rect' }, g);
+    mk('text', { x:n.x+18, y:n.y+28, class:'node-title' }, g).textContent = n.title;
+    mk('text', { x:n.x+18, y:n.y+48, class:'node-sub' }, g).textContent = n.sub || '';
+    nodeEls.set(n.id, g);
+  }
+
+
+    // --- True multi-lane routing (Use A): lane per SOURCE node for each column transition ---
+  const COLS = [
+    {name:'new', min:0, max:460},
+    {name:'app', min:460, max:800},
+    {name:'ana', min:800, max:1140},
+    {name:'imp', min:1140, max:1480},
+    {name:'cls', min:1480, max:99999},
+  ];
+  function colOf(node){
+    const cx = node.x + node.w/2;
+    const c = COLS.find(x => cx >= x.min && cx < x.max);
+    return c ? c.name : 'unk';
+  }
+  const laneByTransitionAndSource = new Map(); // "fromCol->toCol|fromId" => laneIndex
+  const laneCountByTransition = new Map();     // "fromCol->toCol" => count
+  const LANE_SPACING = 40; // big spacing so trunks never touch
+  function laneIndexFor(fromCol, toCol, fromId){
+    const tKey = `${fromCol}->${toCol}`;
+    const key = `${tKey}|${fromId}`;
+    if (laneByTransitionAndSource.has(key)) return laneByTransitionAndSource.get(key);
+    const n = laneCountByTransition.get(tKey) || 0;
+    laneCountByTransition.set(tKey, n+1);
+    laneByTransitionAndSource.set(key, n);
+    return n;
+  }
+  function laneOffset(idx){
+    if (idx === 0) return 0;
+    const k = Math.ceil(idx/2);
+    const sign = (idx % 2 === 1) ? 1 : -1;
+    return sign * k * LANE_SPACING;
+  }
+
+// Draw edges
+  for (const [aId,bId] of EDGES){
+    const a = byId[aId], b = byId[bId];
+    if (!a || !b) continue;
+
+    const p1 = outPoint(a,b), p2 = inPoint(a,b);
+    const fromCol = colOf(a);
+    const toCol   = colOf(b);
+
+    let d;
+    if (fromCol !== toCol){
+      // Use A: lane chosen by SOURCE node (aId) for each transition
+      const idx = laneIndexFor(fromCol, toCol, aId);
+      const off = laneOffset(idx);
+
+      // Choose a trunkX between the two columns, clamped so it never runs through boxes
+      const minX = Math.min(p1.x, p2.x) + 44;
+      const maxX = Math.max(p1.x, p2.x) - 44;
+      const base = (p1.x + p2.x) / 2;
+      const trunkX = Math.max(minX, Math.min(maxX, base + off));
+
+      d = orthoRoundedPath(p1,p2,{trunkX, r:16});
+    } else {
+      // Same column: keep simple (no trunk)
+      d = orthoRoundedPath(p1,p2,{r:16});
+    }
+
+    const path = mk('path', { d, class:'connector', markerEnd:'url(#arrow)' }, gEdges);
+    path.dataset.from = aId; path.dataset.to = bId;
+    edgeEls.push(path);
+  }
+
+  function clearPhase(){ phaseEls.forEach(p => { p.bgEl?.classList.remove('active'); p.labelEl?.classList.remove('active'); }); }
+  function setPhaseForNode(node){
+    if (!node) return;
+    const cx = node.x + node.w/2;
+    const p = phaseEls.find(ph => cx >= ph.minX && cx < ph.maxX);
+    clearPhase();
+    if (p){ p.bgEl?.classList.add('active'); p.labelEl?.classList.add('active'); }
+  }
+
+  function setPopup(node){
+    if (!node || !node.checks || !node.checks.length) { popup.classList.remove('show'); return; }
+
+    // Build popup with checks hidden initially; we reveal them progressively during the 5s pause
+    const checks = Array.isArray(node.checks) ? node.checks : [];
+    popup.innerHTML =
+      `<h3>${node.title}</h3>` +
+      checks.map((t,i) => `
+        <div class="check hidden" data-idx="${i}">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="txt">${t}</div>
+        </div>`).join('') +
+      `<div class="foot"></div>`;
+
+    const x = node.x + node.w/2, y = node.y + 8;
+    const pt = svg.createSVGPoint(); pt.x=x; pt.y=y;
+    const sp = pt.matrixTransform(svg.getScreenCTM());
+    const rect = stage.getBoundingClientRect();
+    let left = sp.x - rect.left + 18;
+    let top  = sp.y - rect.top + 16;
+
+    popup.style.left = left + 'px';
+    popup.style.top  = top  + 'px';
+    popup.classList.add('show');
+  }
+
+  function resetPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.add('hidden'));
+  }
+
+  function showPopupCheck(idx){
+    const el = popup.querySelector(`.check[data-idx="${idx}"]`);
+    if (!el) return;
+    el.classList.remove('hidden');
+    // subtle focus pulse
+    el.classList.add('pulse');
+    setTimeout(()=>el.classList.remove('pulse'), 220);
+  }
+
+  function showAllPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.remove('hidden'));
+  }
+
+  function clearActive(){
+    clearPhase();
+    document.querySelectorAll('.node-rect.active').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.connector.active').forEach(el => el.classList.remove('active'));
+  }
+  function activateNode(id){
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (r) r.classList.add('active');
+    // if already completed, keep completed styling
+    if (completed.has(id)){
+      g?.classList.add('completed');
+      r?.classList.add('completed');
+    }
+  }
+  function markCompleted(id){
+    if (!id) return;
+    completed.add(id);
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (g) g.classList.add('completed');
+    if (r) r.classList.add('completed');
+    showAllPopupChecks();
+  }
+
+  function placeRunnerAtNode(id){
+    const n = byId[id];
+    if (!n || !runner) return;
+    const cx = n.x + n.w/2;
+    const cy = n.y + n.h/2;
+    runner.setAttribute('cx', cx);
+    runner.setAttribute('cy', cy);
+  }
+
+  function hardResetFlow(){
+    // cancel any in-flight animation loop
+    ctrl.cancelToken++;
+    ctrl.isRunning = false;
+    ctrl.isPaused = false;
+    ctrl.currentStep = 0;
+
+    completed.clear();
+
+    // clear node styles
+    document.querySelectorAll('.node.completed').forEach(el => el.classList.remove('completed'));
+    document.querySelectorAll('.node-rect.completed').forEach(el => el.classList.remove('completed'));
+    document.querySelectorAll('.node-rect.active').forEach(el => el.classList.remove('active'));
+
+    // clear connector styles
+    document.querySelectorAll('.connector.active').forEach(el => el.classList.remove('active'));
+
+    // popup + phase
+    popup.classList.remove('show');
+    resetPopupChecks();
+    clearPhase();
+
+    // runner back to first step
+    placeRunnerAtNode(RUN[0]);
+  }
+
+  async function waitMs(ms, localToken){
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+  async function revealChecksDuringPause(id, node, localToken, totalMs=5000){
+    const checks = Array.isArray(node?.checks) ? node.checks : [];
+    const shown = Math.min(checks.length, 6);
+    if (shown <= 0){
+      await waitMs(totalMs, localToken);
+      return;
+    }
+
+    // spread ticks across the pause (tick… tick… tick…)
+    const gap = totalMs / (shown + 1);
+    for (let i=0;i<shown;i++){
+      await waitMs(gap, localToken);
+      showPopupCheck(i);
+    }
+    await waitMs(gap, localToken);
+  }
+
+
+  function activateEdge(aId,bId){
+    const p = edgeEls.find(e => e.dataset.from === aId && e.dataset.to === bId);
+    if (p) p.classList.add('active');
+    return p || null;
+  }
+  async function moveAlong(path, durationMs, localToken){
+    const len = path.getTotalLength();
+    const start = performance.now();
+    const p0 = path.getPointAtLength(0);
+    runner.setAttribute('cx', p0.x); runner.setAttribute('cy', p0.y);
+    return new Promise((resolve, reject) => {
+      function tick(now){
+        if (ctrl.cancelToken !== localToken) return reject(new Error("cancelled"));
+        if (ctrl.isPaused) return requestAnimationFrame(tick);
+        const t = Math.min(1, (now - start) / durationMs);
+        const p = path.getPointAtLength(len * t);
+        runner.setAttribute('cx', p.x); runner.setAttribute('cy', p.y);
+        if (t >= 1) resolve(); else requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  async function run(fromStep=0){
+    const localToken = ++ctrl.cancelToken;
+    ctrl.isRunning = true;
+    ctrl.currentStep = Math.max(0, Math.min(RUN.length-1, fromStep));
+
+    // small settle
+    await sleep(200);
+
+    for (let i = ctrl.currentStep; i < RUN.length; i++){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      ctrl.currentStep = i;
+
+      const id = RUN[i], node = byId[id];
+      clearActive();
+      activateNode(id);
+      setPhaseForNode(node);
+      setPopup(node);
+
+      // wait 5 sec, but pause-able
+      while (true){
+        if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+        if (!ctrl.isPaused) break;
+        await new Promise(r => requestAnimationFrame(r));
+      }
+            // 5 seconds pause with progressive ticks (Visio-like)
+      await revealChecksDuringPause(id, node, localToken, 5000);
+
+      const nextId = RUN[i+1];
+      if (!nextId) break;
+
+      popup.classList.remove('show');
+      // mark current step as completed (show green checks)
+      markCompleted(id);
+      const path = edgeEls.find(p => p.dataset.from === id && p.dataset.to === nextId);
+      if (!path) continue;
+
+      activateEdge(id, nextId);
+      await moveAlong(path, 1700, localToken);
+      await new Promise(r => setTimeout(r, 140));
+    }
+
+    popup.classList.remove('show');
+    clearPhase();
+    ctrl.isRunning = false;
+  }
+
+  
+  // --- UI wiring ---
+  const btnAuto = document.getElementById('btnAuto');
+  const btnPlay = document.getElementById('btnPlay');
+  const btnPause = document.getElementById('btnPause');
+  const btnRestart = document.getElementById('btnRestart');
+
+  function setBtnState(){
+    btnAuto?.classList.toggle('isOn', ctrl.wantAuto);
+    btnPause?.classList.toggle('isOn', ctrl.isPaused);
+  }
+  setBtnState();
+
+  btnAuto?.addEventListener('click', () => {
+    ctrl.wantAuto = true;
+    ctrl.isPaused = false;
+    setBtnState();
+    // restart autorun from beginning (hard reset)
+    hardResetFlow();
+    run(0).catch(()=>{});
+  });
+
+  btnPlay?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    // resume: if not running, start from current step
+    if (!ctrl.isRunning){
+      run(ctrl.currentStep || 0).catch(()=>{});
+    }
+  });
+
+  btnPause?.addEventListener('click', () => {
+    ctrl.isPaused = true;
+    ctrl.wantAuto = false;
+    setBtnState();
+  });
+
+  btnRestart?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    // hard reset then start from beginning
+    hardResetFlow();
+    run(0).catch(()=>{});
+  });
+
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => run(0).catch(()=>{}));
+  } else { run(0).catch(()=>{}); }
+})();
+</script>
+</body>
+</html>
+
+</template>
+<template id="wf_change_request">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Change Request Workflow </title>
+<style>
+  :root{
+    --bg0:#06070a;
+    --bg1:#0b0e13;
+    --text:#e9eef8;
+    --muted:#9aa6bd;
+    --card: rgba(0,0,0,.35);
+    --stroke: rgba(255,255,255,.10);
+    --accent:#f7d64a;
+    --ok:#38d87b;
+  }
+  html,body{height:100%; margin:0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    background:
+      radial-gradient(1200px 700px at 30% 70%, rgba(51,108,255,.18), transparent 60%),
+      radial-gradient(900px 550px at 75% 80%, rgba(255,136,55,.12), transparent 60%),
+      linear-gradient(180deg, var(--bg0), var(--bg1));
+    color:var(--text);
+  }
+  .wrap{max-width: 2000px; margin: 0 auto; padding: 18px 18px 24px;}
+  .topbar{display:flex; align-items:center; justify-content:flex-end; margin-bottom: 14px;}
+  
+  .controls{display:flex; gap:10px; align-items:center;}
+  .btn{
+    appearance:none; border:1px solid rgba(255,255,255,.10);
+    background: rgba(255,255,255,.04);
+    color: rgba(233,238,248,.85);
+    padding:10px 12px;
+    border-radius: 999px;
+    font-size:12.5px;
+    cursor:pointer;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    backdrop-filter: blur(10px);
+    user-select:none;
+  }
+  .btn:hover{border-color: rgba(247,214,74,.35); background: rgba(247,214,74,.08); color: rgba(247,214,74,.95);}
+  .btn:active{transform: translateY(1px);}
+  .btn.isOn{border-color: rgba(247,214,74,.45); background: rgba(247,214,74,.10); color: rgba(247,214,74,.98);}
+
+  .pill{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 14px;
+    border-radius:999px;
+    background: rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.08);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    backdrop-filter: blur(10px);
+    font-size:12.5px; color: rgba(233,238,248,.78);
+    user-select:none;
+  }
+  .dot{width:7px; height:7px; border-radius:50%; background: var(--accent); box-shadow: 0 0 16px rgba(247,214,74,.9);}
+  .card{
+    position: relative;
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,.08);
+    background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.02));
+    box-shadow: 0 28px 70px rgba(0,0,0,.55);
+    overflow:hidden;
+  }
+  .card::before{
+    content:"";
+    position:absolute; inset:0;
+    background:
+      radial-gradient(800px 500px at 30% 70%, rgba(66,132,255,.18), transparent 60%),
+      radial-gradient(700px 450px at 80% 80%, rgba(255,164,72,.12), transparent 60%);
+    opacity:.6;
+    pointer-events:none;
+  }
+  .cardInner{position:relative; padding:18px 18px 12px;}
+  h1{margin:0; font-size: 26px; letter-spacing:.2px;}
+  .subtitle{margin-top:6px; color: rgba(233,238,248,.65); font-size: 13px;}
+
+  .svgWrap{position:relative; padding: 4px 10px 18px; overflow:auto;}
+  svg{width:1700px; height:780px; display:block; max-width:none;}
+
+  .phaseLabel{
+    font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.35);
+  }
+  .phaseLabel.active{
+    fill: rgba(247,214,74,.96);
+  }
+  .phaseBg{
+    fill: rgba(255,255,255,.03);
+    stroke: rgba(255,255,255,.06);
+  }
+  .phaseBg.active{
+    fill: rgba(247,214,74,.14);
+    stroke: rgba(247,214,74,.38);
+  }
+
+  .rowLabel{
+    font-size:12px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.40);
+  }
+
+  .node-title{font-size:14px; font-weight:750; fill: var(--text);}
+  .node-sub{font-size:11px; fill: rgba(233,238,248,.55);}
+  .node-rect{
+    fill: var(--card);
+    stroke: rgba(255,255,255,.12);
+    stroke-width: 1.2;
+    rx: 14; ry: 14;
+    filter: url(#softGlow);
+  }
+  .node-rect.active{
+    stroke: rgba(247,214,74,.55);
+    filter: url(#activeGlow);
+  }
+  .connector{
+    fill:none;
+    stroke: rgba(233,238,248,.22);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+  }
+  .connector.active{ stroke: rgba(247,214,74,.52); }
+  .arrowHead{fill: rgba(233,238,248,.22);}
+
+  .popup{
+    position:absolute;
+    min-width: 260px;
+    max-width: 340px;
+    background: rgba(6,8,12,.82);
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 14px;
+    padding: 12px 12px 10px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.65);
+    backdrop-filter: blur(10px);
+    transform: translate(-50%, -110%);
+    opacity:0; pointer-events:none;
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  .popup.show{opacity:1; transform: translate(-50%, -118%);}
+  .popup h3{margin:0 0 8px; font-size: 14px;}
+  .check{display:flex; align-items:flex-start; gap:10px; margin:7px 0; color: rgba(233,238,248,.82); font-size:12.5px;}
+  .check .ic{
+    width:16px; height:16px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.18);
+    display:grid; place-items:center;
+    color: var(--ok);
+    flex:0 0 auto;
+  }
+  .check .ic svg{width:12px;height:12px}
+  .foot{margin-top:10px; font-size:11px; color: rgba(233,238,248,.45)}
+
+  .node-rect.completed{
+    stroke: rgba(34,197,94,.85);
+    filter: drop-shadow(0 0 10px rgba(34,197,94,.22));
+  }
+
+  .check.hidden{ opacity:0; transform: translateY(2px); max-height:0; margin-top:0; padding-top:0; padding-bottom:0; overflow:hidden; }
+  .check{ transition: opacity .22s ease, transform .22s ease, max-height .22s ease; max-height:48px; }
+  .check.pulse{ filter: drop-shadow(0 0 10px rgba(250,204,21,.25)); }
+  .check .txt{ opacity:.92; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    
+    <div class="topbar">
+      <div class="pill"><span class="dot"></span> Auto-run • Yellow dot follows the Change Request process</div>
+      <div class="controls" role="group" aria-label="Flow controls">
+        <button id="btnAuto" class="btn" type="button" title="Auto-run from start">Auto-run</button>
+        <button id="btnPlay" class="btn" type="button" title="Play / Resume">Play</button>
+        <button id="btnPause" class="btn" type="button" title="Pause">Pause</button>
+        <button id="btnRestart" class="btn" type="button" title="Restart from beginning">Restart</button>
+      </div>
+    </div>
+
+
+    <div class="card">
+      <div class="cardInner">
+        <h1>Change Request Workflow</h1>
+        <div class="subtitle"></div>
+      </div>
+
+      <div class="svgWrap" id="stage">
+        <svg id="wf" viewBox="0 0 1700 780" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Demand workflow diagram">
+          <defs>
+            <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="activeGlow" x="-40%" y="-40%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="8" result="b"/>
+              <feColorMatrix in="b" type="matrix" values="
+                1 0 0 0 0
+                0 1 0 0 0
+                0 0 1 0 0
+                0 0 0 0.75 0" result="c"/>
+              <feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" class="arrowHead"/>
+            </marker>
+          </defs>
+
+          <!-- Phase bar -->
+          <g id="phaseBar">
+            <rect id="bg_new" class="phaseBg" x="140" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_app" class="phaseBg" x="480" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_ana" class="phaseBg" x="820" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_imp" class="phaseBg" x="1160" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_cls" class="phaseBg" x="1490" y="42" width="190" height="38" rx="12" ry="12"/>
+
+            <text id="ph_new" text-anchor="middle" x="275" y="68" class="phaseLabel">New Request</text>
+            <text id="ph_app" text-anchor="middle" x="615" y="68" class="phaseLabel">Approval</text>
+            <text id="ph_ana" text-anchor="middle" x="955" y="68" class="phaseLabel">Implement</text>
+            <text id="ph_imp" text-anchor="middle" x="1295" y="68" class="phaseLabel">Closed</text>
+            <text id="ph_cls" text-anchor="middle" x="1585" y="68" class="phaseLabel"></text>
+          </g>
+
+          <!-- row separators -->
+          <line x1="110" y1="240" x2="1660" y2="240" stroke="rgba(255,255,255,.06)"/>
+          <line x1="110" y1="600" x2="1660" y2="600" stroke="rgba(255,255,255,.06)"/>
+
+          <!-- row labels -->
+          <g>
+            <text x="60" y="175" class="rowLabel" transform="rotate(-90 60 175)">Objective</text>
+            <text x="60" y="420" class="rowLabel" transform="rotate(-90 60 420)">Activities</text>
+            <text x="60" y="700" class="rowLabel" transform="rotate(-90 60 700)">Status</text>
+          </g>
+
+          <g id="edges"></g>
+          <g id="nodes"></g>
+
+          <circle id="runner" r="7" fill="var(--accent)" opacity="0.98" filter="url(#activeGlow)"></circle>
+        </svg>
+
+        <div id="popup" class="popup" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  
+  const NODES = [
+  { id:'obj_new', x:140, y:120, w:270, h:70, title:'Create new CR', sub:'ServiceNow (Demand / Incident / Problem trigger)', 
+ checks:['CR created with full details', 'Risk + impact captured', 'Owner + priority assigned'] },
+  { id:'obj_app', x:480, y:120, w:270, h:70, title:'Approve CR', sub:'CAB + change management approval', 
+  checks:['Approvals requested', 'CAB decision recorded', 'Implementation window agreed'] },
+  { id:'obj_impl', x:820, y:120, w:270, h:70, title:'Release CR', sub:'Implement change + deploy to prod', 
+  checks:['Downtime comms sent', 'Change implemented', 'Post-deploy validation done'] },
+  { id:'obj_closed', x:1160, y:120, w:270, h:70, title:'Review & Close CR', sub:'Closure + release comms', 
+  checks:['CR reviewed', 'Release notes shared', 'CR closed in ServiceNow'] },
+  { id:'cr_create', x:140, y:300, w:270, h:70, title:'Create new CR', sub:'Submit in ServiceNow', 
+  checks:['CR category selected', 'Description + scope captured', 'CI / affected service linked'] },
+  { id:'cr_risk', x:140, y:380, w:270, h:70, title:'Risk Assessment', sub:'Impact + risk rating', 
+  checks:['Risk assessed', 'Rollback plan considered'] },
+  { id:'cr_relnotes', x:140, y:460, w:270, h:70, title:'Technical Release Notes', sub:'Change details', 
+  checks:['Release notes drafted', 'Dependencies captured', 'Implementation steps listed'] },
+  { id:'cr_sendapp', x:140, y:540, w:270, h:70, title:'Send for approval', sub:'Route to Change Management for approval', 
+  checks:['Approval request sent', 'Evidence attached', 'Target window proposed'] },
+  { id:'cr_cab', x:480, y:300, w:270, h:70, title:'Change Mgmt Approval', sub:'Change manager review', 
+  checks:['Change reviewed', 'Compliance checks done', 'Approval recorded','Send for CAB Approval'] },
+  { id:'cr_chgmgt', x:480, y:380, w:270, h:70, title:'Schedule CAB meeting', sub:'Governance review', 
+  checks:['CAB scheduled', 'Stakeholders invited', 'Agenda prepared'] },
+  { id:'cr_cabapp', x:480, y:460, w:270, h:70, title:'CAB Approval', sub:'Go / No-go decision', 
+  checks:['CAB decision logged', 'Proposed Target Window Reviewed and agreed'] },
+  { id:'cr_schedule', x:480, y:540, w:270, h:70, title:'Schedule CR & Release Plan', sub:'Implementation calendar', 
+  checks:['Window booked', 'Resources confirmed'] },
+  { id:'cr_downtime', x:820, y:300, w:270, h:70, title:'Downtime notifications', sub:'Comms', 
+  checks:['Downtime notice prepared', 'Users impacted identified', 'Comms sent'] },
+  { id:'cr_deployprod', x:820, y:380, w:270, h:70, title:'Deploy code to Prod', sub:'Release', 
+  checks:['Deployment executed', 'Monitoring enabled', 'Smoke checks passed'] },
+  { id:'cr_closetasks', x:820, y:460, w:270, h:70, title:'Close Change tasks', sub:'Post implementation', 
+  checks:['Tasks updated', 'Evidence attached'] },
+ // { id:'cr_createus', x:820, y:540, w:270, h:70, title:'Create User Stories', sub:'Follow-up work', checks:['User stories created', 'Backlog linked to CR', 'Owners assigned'] },
+  { id:'cr_review', x:1160, y:300, w:270, h:70, title:'Review CR', sub:'Post-change review', 
+  checks:['Outcome reviewed', 'Incidents checked', 'Lessons captured', 'Closure notes added'] },
+  { id:'cr_busnotes', x:1160, y:380, w:270, h:70, title:'Business Release Notes', sub:'Stakeholder update', 
+  checks:['Business notes drafted', 'Shared to business'] },
+  { id:'cr_close', x:1160, y:460, w:270, h:70, title:'Close the CR', sub:'ServiceNow closure', 
+  checks:['Final status set', 'Ticket closed'] },
+  { id:'s_new', x:140, y:650, w:270, h:70, title:'New', sub:'ServiceNow', },
+  { id:'s_app', x:480, y:650, w:270, h:70, title:'Assess / Authorize / Scheduled', sub:'ServiceNow', 
+  checks:['Approvals captured', 'Window scheduled'] },
+  { id:'s_impl', x:820, y:650, w:270, h:70, title:'Implement', sub:'ServiceNow', 
+  checks:['Change executed', 'Validation recorded'] },
+  { id:'s_closed', x:1160, y:650, w:270, h:70, title:'Review / Closed', sub:'ServiceNow', 
+  checks:['Review completed', 'CR closed'] }
+];
+
+    const EDGES = [
+  ['obj_new','obj_app'], ['obj_app','obj_impl'], ['obj_impl','obj_closed'], ['cr_create','cr_risk'], ['cr_risk','cr_relnotes'], ['cr_relnotes','cr_sendapp'], ['cr_sendapp','cr_cab'], ['cr_cab','cr_chgmgt'], ['cr_chgmgt','cr_cabapp'], ['cr_cabapp','cr_schedule'], ['cr_schedule','cr_downtime'], ['cr_downtime','cr_deployprod'], ['cr_deployprod','cr_closetasks'], ['cr_closetasks','cr_review'], ['cr_review','cr_busnotes'], ['cr_busnotes','cr_close']
+];
+
+    const RUN = ['cr_create', 'cr_risk', 'cr_relnotes', 'cr_sendapp', 'cr_cab', 'cr_chgmgt', 'cr_cabapp', 'cr_schedule', 'cr_downtime', 'cr_deployprod', 'cr_closetasks', 'cr_review', 'cr_busnotes', 'cr_close'];
+
+  const svg = document.getElementById('wf');
+  const gNodes = document.getElementById('nodes');
+  const gEdges = document.getElementById('edges');
+  const runner = document.getElementById('runner');
+  const popup  = document.getElementById('popup');
+  const stage  = document.getElementById('stage');
+
+  const byId = Object.fromEntries(NODES.map(n => [n.id,n]));
+  const nodeEls = new Map();
+  const completed = new Set();
+  const edgeEls = [];
+
+  const PHASES = [
+    { key: 'new', bg: 'bg_new', label: 'ph_new', minX: 0,    maxX: 450 },
+    { key: 'app', bg: 'bg_app', label: 'ph_app', minX: 450,  maxX: 790 },
+    { key: 'imp', bg: 'bg_ana', label: 'ph_ana', minX: 790,  maxX: 1130 },
+    { key: 'cls', bg: 'bg_imp', label: 'ph_imp', minX: 1130, maxX: 1450 },
+    // keep last pill slot but hide it (no 5th phase in this workflow)
+    { key: 'pad', bg: 'bg_cls', label: 'ph_cls', minX: 1450, maxX: 1700, hidden: true },
+  ];
+  const phaseEls = PHASES.map(p => ({...p, bgEl:document.getElementById(p.bg), labelEl:document.getElementById(p.label)}));
+  // Hide any padding phases (used to keep the 5-column header grid)
+  phaseEls.forEach(p => {
+    if (p.hidden){
+      if (p.bgEl) p.bgEl.style.display = 'none';
+      if (p.labelEl) p.labelEl.style.display = 'none';
+    }
+  });
+
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+  // --- Playback controller (Play/Pause/Auto-run/Restart) ---
+  const ctrl = {
+    isPaused: false,
+    isRunning: false,
+    wantAuto: true,
+    cancelToken: 0, // increments to cancel loops
+    currentStep: 0,
+    inMotion: false,
+  };
+
+  function waitUntilUnpaused(){
+    return new Promise(resolve => {
+      const tick = () => {
+        if (!ctrl.isPaused) return resolve();
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+
+  async function pausibleSleep(ms){
+    const start = performance.now();
+    while (performance.now() - start < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+
+  function mk(tag, attrs={}, parent=null){
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+  function center(n){ return {x:n.x + n.w/2, y:n.y + n.h/2}; }
+  function outPoint(a,b){
+    const ac=center(a), bc=center(b);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:a.x+a.w, y:ac.y} : {x:a.x, y:ac.y};
+    return dy>=0 ? {x:ac.x, y:a.y+a.h} : {x:ac.x, y:a.y};
+  }
+  function inPoint(a,b){
+    const bc=center(b), ac=center(a);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:b.x, y:bc.y} : {x:b.x+b.w, y:bc.y};
+    return dy>=0 ? {x:bc.x, y:b.y} : {x:bc.x, y:b.y+b.h};
+  }
+  function orthoRoundedPath(p1,p2, opts){
+    const r = (opts && opts.r) || 16;
+    const trunkX = (opts && typeof opts.trunkX === 'number') ? opts.trunkX : null;
+
+    if (trunkX !== null){
+      // Route: p1 -> (trunkX, p1.y) -> (trunkX, p2.y) -> p2  (two rounded corners)
+      const xA = trunkX, yA = p1.y;
+      const xB = trunkX, yB = p2.y;
+
+      const dir1 = Math.sign(xA - p1.x) || 1;
+      const dir2 = Math.sign(yB - yA) || 1;
+      const dir3 = Math.sign(p2.x - xB) || 1;
+      const dir4 = Math.sign(yB - yA) || 1;
+
+      const rx1 = Math.min(r, Math.abs(xA - p1.x) * 0.45);
+      const ry1 = Math.min(r, Math.abs(yB - yA) * 0.45);
+      const rx2 = Math.min(r, Math.abs(p2.x - xB) * 0.45);
+      const ry2 = ry1;
+
+      const cc1x = xA - dir1 * rx1;
+      const cc2y = yA + dir2 * ry1;
+      const cc3y = yB - dir4 * ry2;
+      const cc4x = xB + dir3 * rx2;
+
+      return `M ${p1.x} ${p1.y}
+              L ${cc1x} ${yA}
+              Q ${xA} ${yA} ${xA} ${cc2y}
+              L ${xB} ${cc3y}
+              Q ${xB} ${yB} ${cc4x} ${yB}
+              L ${p2.x} ${p2.y}`.replace(/\s+/g,' ');
+    }
+
+    // Fallback legacy mid routing (used for same-column edges)
+    const dx=p2.x-p1.x, dy=p2.y-p1.y;
+    const midX=p1.x+dx*0.55, midY=p1.y+dy*0.55;
+    const horizFirst = Math.abs(dx) >= Math.abs(dy);
+    if (horizFirst){
+      const x1=midX, y1=p1.y, x2=midX, y2=p2.y;
+      const sgnY=(y2-y1)>=0?1:-1, sgnX=(p2.x-x2)>=0?1:-1;
+      const c1=Math.abs(x1-p1.x)<r ? p1.x : x1 - r*Math.sign(x1-p1.x);
+      const c2=Math.abs(y2-y1)<r ? y1 : y1 + r*sgnY;
+      const c3=Math.abs(y2-y1)<r ? y2 : y2 - r*sgnY;
+      const c4=Math.abs(p2.x-x2)<r ? x2 : x2 + r*sgnX;
+      return `M ${p1.x} ${p1.y} L ${c1} ${p1.y} Q ${x1} ${p1.y} ${x1} ${c2} L ${x2} ${c3} Q ${x2} ${y2} ${c4} ${y2} L ${p2.x} ${p2.y}`;
+    } else {
+      const x1=p1.x, y1=midY, x2=p2.x, y2=midY;
+      const sgnX=(x2-x1)>=0?1:-1, sgnY=(p2.y-y2)>=0?1:-1;
+      const c1=Math.abs(y1-p1.y)<r ? p1.y : y1 - r*Math.sign(y1-p1.y);
+      const c2=Math.abs(x2-x1)<r ? x1 : x1 + r*sgnX;
+      const c3=Math.abs(x2-x1)<r ? x2 : x2 - r*sgnX;
+      const c4=Math.abs(p2.y-y2)<r ? y2 : y2 + r*sgnY;
+      return `M ${p1.x} ${p1.y} L ${p1.x} ${c1} Q ${p1.x} ${y1} ${c2} ${y1} L ${c3} ${y2} Q ${x2} ${y2} ${x2} ${c4} L ${p2.x} ${p2.y}`;
+    }
+  }
+
+  // Draw nodes (NO 3-dot badges anymore)
+  for (const n of NODES){
+    const g = mk('g', { 'data-id': n.id }, gNodes);
+    mk('rect', { x:n.x, y:n.y, width:n.w, height:n.h, class:'node-rect' }, g);
+    mk('text', { x:n.x+18, y:n.y+28, class:'node-title' }, g).textContent = n.title;
+    mk('text', { x:n.x+18, y:n.y+48, class:'node-sub' }, g).textContent = n.sub || '';
+    nodeEls.set(n.id, g);
+  }
+
+
+    // --- True multi-lane routing (Use A): lane per SOURCE node for each column transition ---
+  const COLS = [
+    {name:'new', min:0, max:460},
+    {name:'app', min:460, max:800},
+    {name:'ana', min:800, max:1140},
+    {name:'imp', min:1140, max:1480},
+    {name:'cls', min:1480, max:99999},
+  ];
+  function colOf(node){
+    const cx = node.x + node.w/2;
+    const c = COLS.find(x => cx >= x.min && cx < x.max);
+    return c ? c.name : 'unk';
+  }
+  const laneByTransitionAndSource = new Map(); // "fromCol->toCol|fromId" => laneIndex
+  const laneCountByTransition = new Map();     // "fromCol->toCol" => count
+  const LANE_SPACING = 40; // big spacing so trunks never touch
+  function laneIndexFor(fromCol, toCol, fromId){
+    const tKey = `${fromCol}->${toCol}`;
+    const key = `${tKey}|${fromId}`;
+    if (laneByTransitionAndSource.has(key)) return laneByTransitionAndSource.get(key);
+    const n = laneCountByTransition.get(tKey) || 0;
+    laneCountByTransition.set(tKey, n+1);
+    laneByTransitionAndSource.set(key, n);
+    return n;
+  }
+  function laneOffset(idx){
+    if (idx === 0) return 0;
+    const k = Math.ceil(idx/2);
+    const sign = (idx % 2 === 1) ? 1 : -1;
+    return sign * k * LANE_SPACING;
+  }
+
+// Draw edges
+  for (const [aId,bId] of EDGES){
+    const a = byId[aId], b = byId[bId];
+    if (!a || !b) continue;
+
+    const p1 = outPoint(a,b), p2 = inPoint(a,b);
+    const fromCol = colOf(a);
+    const toCol   = colOf(b);
+
+    let d;
+    if (fromCol !== toCol){
+      // Use A: lane chosen by SOURCE node (aId) for each transition
+      const idx = laneIndexFor(fromCol, toCol, aId);
+      const off = laneOffset(idx);
+
+      // Choose a trunkX between the two columns, clamped so it never runs through boxes
+      const minX = Math.min(p1.x, p2.x) + 44;
+      const maxX = Math.max(p1.x, p2.x) - 44;
+      const base = (p1.x + p2.x) / 2;
+      const trunkX = Math.max(minX, Math.min(maxX, base + off));
+
+      d = orthoRoundedPath(p1,p2,{trunkX, r:16});
+    } else {
+      // Same column: keep simple (no trunk)
+      d = orthoRoundedPath(p1,p2,{r:16});
+    }
+
+    const path = mk('path', { d, class:'connector', markerEnd:'url(#arrow)' }, gEdges);
+    path.dataset.from = aId; path.dataset.to = bId;
+    edgeEls.push(path);
+  }
+
+  function clearPhase(){ phaseEls.forEach(p => { p.bgEl?.classList.remove('active'); p.labelEl?.classList.remove('active'); }); }
+  function setPhaseForNode(node){
+    if (!node) return;
+    const cx = node.x + node.w/2;
+    const p = phaseEls.find(ph => cx >= ph.minX && cx < ph.maxX);
+    clearPhase();
+    if (p){ p.bgEl?.classList.add('active'); p.labelEl?.classList.add('active'); }
+  }
+
+  function setPopup(node){
+    if (!node || !node.checks || !node.checks.length) { popup.classList.remove('show'); return; }
+
+    // Build popup with checks hidden initially; we reveal them progressively during the 5s pause
+    const checks = Array.isArray(node.checks) ? node.checks : [];
+    popup.innerHTML =
+      `<h3>${node.title}</h3>` +
+      checks.map((t,i) => `
+        <div class="check hidden" data-idx="${i}">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="txt">${t}</div>
+        </div>`).join('') +
+      `<div class="foot"></div>`;
+
+    const x = node.x + node.w/2, y = node.y + 8;
+    const pt = svg.createSVGPoint(); pt.x=x; pt.y=y;
+    const sp = pt.matrixTransform(svg.getScreenCTM());
+    const rect = stage.getBoundingClientRect();
+    let left = sp.x - rect.left + 18;
+    let top  = sp.y - rect.top + 16;
+
+    popup.style.left = left + 'px';
+    popup.style.top  = top  + 'px';
+    popup.classList.add('show');
+  }
+
+  function resetPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.add('hidden'));
+  }
+
+  function showPopupCheck(idx){
+    const el = popup.querySelector(`.check[data-idx="${idx}"]`);
+    if (!el) return;
+    el.classList.remove('hidden');
+    // subtle focus pulse
+    el.classList.add('pulse');
+    setTimeout(()=>el.classList.remove('pulse'), 220);
+  }
+
+  function showAllPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.remove('hidden'));
+  }
+
+  function clearActive(){
+    clearPhase();
+    document.querySelectorAll('.node-rect.active').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.connector.active').forEach(el => el.classList.remove('active'));
+  }
+  function activateNode(id){
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (r) r.classList.add('active');
+    // if already completed, keep completed styling
+    if (completed.has(id)){
+      g?.classList.add('completed');
+      r?.classList.add('completed');
+    }
+  }
+  function markCompleted(id){
+    if (!id) return;
+    completed.add(id);
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (g) g.classList.add('completed');
+    if (r) r.classList.add('completed');
+    showAllPopupChecks();
+  }
+
+  function placeRunnerAtNode(id){
+    const n = byId[id];
+    if (!n || !runner) return;
+    const cx = n.x + n.w/2;
+    const cy = n.y + n.h/2;
+    runner.setAttribute('cx', cx);
+    runner.setAttribute('cy', cy);
+  }
+
+  function hardResetFlow(){
+    // cancel any in-flight animation loop
+    ctrl.cancelToken++;
+    ctrl.isRunning = false;
+    ctrl.isPaused = false;
+    ctrl.currentStep = 0;
+
+    completed.clear();
+
+    // clear node styles
+    document.querySelectorAll('.node.completed').forEach(el => el.classList.remove('completed'));
+    document.querySelectorAll('.node-rect.completed').forEach(el => el.classList.remove('completed'));
+    document.querySelectorAll('.node-rect.active').forEach(el => el.classList.remove('active'));
+
+    // clear connector styles
+    document.querySelectorAll('.connector.active').forEach(el => el.classList.remove('active'));
+
+    // popup + phase
+    popup.classList.remove('show');
+    resetPopupChecks();
+    clearPhase();
+
+    // runner back to first step
+    placeRunnerAtNode(RUN[0]);
+  }
+
+  async function waitMs(ms, localToken){
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+  async function revealChecksDuringPause(id, node, localToken, totalMs=5000){
+    const checks = Array.isArray(node?.checks) ? node.checks : [];
+    const shown = Math.min(checks.length, 6);
+    if (shown <= 0){
+      await waitMs(totalMs, localToken);
+      return;
+    }
+
+    // spread ticks across the pause (tick… tick… tick…)
+    const gap = totalMs / (shown + 1);
+    for (let i=0;i<shown;i++){
+      await waitMs(gap, localToken);
+      showPopupCheck(i);
+    }
+    await waitMs(gap, localToken);
+  }
+
+
+  function activateEdge(aId,bId){
+    const p = edgeEls.find(e => e.dataset.from === aId && e.dataset.to === bId);
+    if (p) p.classList.add('active');
+    return p || null;
+  }
+  async function moveAlong(path, durationMs, localToken){
+    const len = path.getTotalLength();
+    const start = performance.now();
+    const p0 = path.getPointAtLength(0);
+    runner.setAttribute('cx', p0.x); runner.setAttribute('cy', p0.y);
+    return new Promise((resolve, reject) => {
+      function tick(now){
+        if (ctrl.cancelToken !== localToken) return reject(new Error("cancelled"));
+        if (ctrl.isPaused) return requestAnimationFrame(tick);
+        const t = Math.min(1, (now - start) / durationMs);
+        const p = path.getPointAtLength(len * t);
+        runner.setAttribute('cx', p.x); runner.setAttribute('cy', p.y);
+        if (t >= 1) resolve(); else requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  async function run(fromStep=0){
+    const localToken = ++ctrl.cancelToken;
+    ctrl.isRunning = true;
+    ctrl.currentStep = Math.max(0, Math.min(RUN.length-1, fromStep));
+
+    // small settle
+    await sleep(200);
+
+    for (let i = ctrl.currentStep; i < RUN.length; i++){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      ctrl.currentStep = i;
+
+      const id = RUN[i], node = byId[id];
+      clearActive();
+      activateNode(id);
+      setPhaseForNode(node);
+      setPopup(node);
+
+      // wait 5 sec, but pause-able
+      while (true){
+        if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+        if (!ctrl.isPaused) break;
+        await new Promise(r => requestAnimationFrame(r));
+      }
+            // 5 seconds pause with progressive ticks (Visio-like)
+      await revealChecksDuringPause(id, node, localToken, 5000);
+
+      const nextId = RUN[i+1];
+      if (!nextId) break;
+
+      popup.classList.remove('show');
+      // mark current step as completed (show green checks)
+      markCompleted(id);
+      const path = edgeEls.find(p => p.dataset.from === id && p.dataset.to === nextId);
+      if (!path) continue;
+
+      activateEdge(id, nextId);
+      await moveAlong(path, 1700, localToken);
+      await new Promise(r => setTimeout(r, 140));
+    }
+
+    popup.classList.remove('show');
+    clearPhase();
+    ctrl.isRunning = false;
+  }
+
+  
+  // --- UI wiring ---
+  const btnAuto = document.getElementById('btnAuto');
+  const btnPlay = document.getElementById('btnPlay');
+  const btnPause = document.getElementById('btnPause');
+  const btnRestart = document.getElementById('btnRestart');
+
+  function setBtnState(){
+    btnAuto?.classList.toggle('isOn', ctrl.wantAuto);
+    btnPause?.classList.toggle('isOn', ctrl.isPaused);
+  }
+  setBtnState();
+
+  btnAuto?.addEventListener('click', () => {
+    ctrl.wantAuto = true;
+    ctrl.isPaused = false;
+    setBtnState();
+    // restart autorun from beginning (hard reset)
+    hardResetFlow();
+    run(0).catch(()=>{});
+  });
+
+  btnPlay?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    // resume: if not running, start from current step
+    if (!ctrl.isRunning){
+      run(ctrl.currentStep || 0).catch(()=>{});
+    }
+  });
+
+  btnPause?.addEventListener('click', () => {
+    ctrl.isPaused = true;
+    ctrl.wantAuto = false;
+    setBtnState();
+  });
+
+  btnRestart?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    // hard reset then start from beginning
+    hardResetFlow();
+    run(0).catch(()=>{});
+  });
+
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => run(0).catch(()=>{}));
+  } else { run(0).catch(()=>{}); }
+})();
+</script>
+</body>
+</html>
+
+</template>
+<template id="wf_bug">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Bug Workflow </title>
+<style>
+  :root{
+    --bg0:#06070a;
+    --bg1:#0b0e13;
+    --text:#e9eef8;
+    --muted:#9aa6bd;
+    --card: rgba(0,0,0,.35);
+    --stroke: rgba(255,255,255,.10);
+    --accent:#f7d64a;
+    --ok:#38d87b;
+  }
+  html,body{height:100%; margin:0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    background:
+      radial-gradient(1200px 700px at 30% 70%, rgba(51,108,255,.18), transparent 60%),
+      radial-gradient(900px 550px at 75% 80%, rgba(255,136,55,.12), transparent 60%),
+      linear-gradient(180deg, var(--bg0), var(--bg1));
+    color:var(--text);
+  }
+  .wrap{max-width: 2000px; margin: 0 auto; padding: 18px 18px 24px;}
+  .topbar{display:flex; align-items:center; justify-content:flex-end; margin-bottom: 14px;}
+  
+  .controls{display:flex; gap:10px; align-items:center;}
+  .btn{
+    appearance:none; border:1px solid rgba(255,255,255,.10);
+    background: rgba(255,255,255,.04);
+    color: rgba(233,238,248,.85);
+    padding:10px 12px;
+    border-radius: 999px;
+    font-size:12.5px;
+    cursor:pointer;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    backdrop-filter: blur(10px);
+    user-select:none;
+  }
+  .btn:hover{border-color: rgba(247,214,74,.35); background: rgba(247,214,74,.08); color: rgba(247,214,74,.95);}
+  .btn:active{transform: translateY(1px);}
+  .btn.isOn{border-color: rgba(247,214,74,.45); background: rgba(247,214,74,.10); color: rgba(247,214,74,.98);}
+
+  .pill{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 14px;
+    border-radius:999px;
+    background: rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.08);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    backdrop-filter: blur(10px);
+    font-size:12.5px; color: rgba(233,238,248,.78);
+    user-select:none;
+  }
+  .dot{width:7px; height:7px; border-radius:50%; background: var(--accent); box-shadow: 0 0 16px rgba(247,214,74,.9);}
+  .card{
+    position: relative;
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,.08);
+    background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.02));
+    box-shadow: 0 28px 70px rgba(0,0,0,.55);
+    overflow:hidden;
+  }
+  .card::before{
+    content:"";
+    position:absolute; inset:0;
+    background:
+      radial-gradient(800px 500px at 30% 70%, rgba(66,132,255,.18), transparent 60%),
+      radial-gradient(700px 450px at 80% 80%, rgba(255,164,72,.12), transparent 60%);
+    opacity:.6;
+    pointer-events:none;
+  }
+  .cardInner{position:relative; padding:18px 18px 12px;}
+  h1{margin:0; font-size: 26px; letter-spacing:.2px;}
+  .subtitle{margin-top:6px; color: rgba(233,238,248,.65); font-size: 13px;}
+
+  .svgWrap{position:relative; padding: 4px 10px 18px; overflow:auto;}
+  svg{width:1700px; height:780px; display:block; max-width:none;}
+
+  .phaseLabel{
+    font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.35);
+  }
+  .phaseLabel.active{
+    fill: rgba(247,214,74,.96);
+  }
+  .phaseBg{
+    fill: rgba(255,255,255,.03);
+    stroke: rgba(255,255,255,.06);
+  }
+  .phaseBg.active{
+    fill: rgba(247,214,74,.14);
+    stroke: rgba(247,214,74,.38);
+  }
+
+  .rowLabel{
+    font-size:12px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.40);
+  }
+
+  .node-title{font-size:14px; font-weight:750; fill: var(--text);}
+  .node-sub{font-size:11px; fill: rgba(233,238,248,.55);}
+  .node-rect{
+    fill: var(--card);
+    stroke: rgba(255,255,255,.12);
+    stroke-width: 1.2;
+    rx: 14; ry: 14;
+    filter: url(#softGlow);
+  }
+  .node-rect.active{
+    stroke: rgba(247,214,74,.55);
+    filter: url(#activeGlow);
+  }
+  .connector{
+    fill:none;
+    stroke: rgba(233,238,248,.22);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+  }
+  .connector.active{ stroke: rgba(247,214,74,.52); }
+  .arrowHead{fill: rgba(233,238,248,.22);}
+
+  .popup{
+    position:absolute;
+    min-width: 260px;
+    max-width: 340px;
+    background: rgba(6,8,12,.82);
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 14px;
+    padding: 12px 12px 10px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.65);
+    backdrop-filter: blur(10px);
+    transform: translate(-50%, -110%);
+    opacity:0; pointer-events:none;
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  .popup.show{opacity:1; transform: translate(-50%, -118%);}
+  .popup h3{margin:0 0 8px; font-size: 14px;}
+  .check{display:flex; align-items:flex-start; gap:10px; margin:7px 0; color: rgba(233,238,248,.82); font-size:12.5px;}
+  .check .ic{
+    width:16px; height:16px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.18);
+    display:grid; place-items:center;
+    color: var(--ok);
+    flex:0 0 auto;
+  }
+  .check .ic svg{width:12px;height:12px}
+  .foot{margin-top:10px; font-size:11px; color: rgba(233,238,248,.45)}
+
+  .node-rect.completed{
+    stroke: rgba(34,197,94,.85);
+    filter: drop-shadow(0 0 10px rgba(34,197,94,.22));
+  }
+
+  .check.hidden{ opacity:0; transform: translateY(2px); max-height:0; margin-top:0; padding-top:0; padding-bottom:0; overflow:hidden; }
+  .check{ transition: opacity .22s ease, transform .22s ease, max-height .22s ease; max-height:48px; }
+  .check.pulse{ filter: drop-shadow(0 0 10px rgba(250,204,21,.25)); }
+  .check .txt{ opacity:.92; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    
+    <div class="topbar">
+      <div class="pill"><span class="dot"></span> Auto-run • Yellow dot follows the Bug process</div>
+      <div class="controls" role="group" aria-label="Flow controls">
+        <button id="btnAuto" class="btn" type="button" title="Auto-run from start">Auto-run</button>
+        <button id="btnPlay" class="btn" type="button" title="Play / Resume">Play</button>
+        <button id="btnPause" class="btn" type="button" title="Pause">Pause</button>
+        <button id="btnRestart" class="btn" type="button" title="Restart from beginning">Restart</button>
+      </div>
+    </div>
+
+
+    <div class="card">
+      <div class="cardInner">
+        <h1>Bug Workflow</h1>
+        <div class="subtitle"></div>
+      </div>
+
+      <div class="svgWrap" id="stage">
+        <svg id="wf" viewBox="0 0 1700 780" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Problem workflow diagram">
+          <defs>
+            <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="activeGlow" x="-40%" y="-40%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="8" result="b"/>
+              <feColorMatrix in="b" type="matrix" values="
+                1 0 0 0 0
+                0 1 0 0 0
+                0 0 1 0 0
+                0 0 0 0.75 0" result="c"/>
+              <feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" class="arrowHead"/>
+            </marker>
+          </defs>
+
+          <!-- Phase bar -->
+          <g id="phaseBar">
+            <rect id="bg_new" class="phaseBg" x="140" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_app" class="phaseBg" x="480" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_ana" class="phaseBg" x="820" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_imp" class="phaseBg" x="1160" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_cls" class="phaseBg" x="1490" y="42" width="1" height="38" rx="12" ry="12"/> opacity="0" />
+
+            <text id="ph_new" text-anchor="middle" x="275" y="68" class="phaseLabel">New</text>
+            <text id="ph_app" text-anchor="middle" x="615" y="68" class="phaseLabel">Code Fix</text>
+            <text id="ph_ana" text-anchor="middle" x="955" y="68" class="phaseLabel">Testing</text>
+            <text id="ph_imp" text-anchor="middle" x="1295" y="68" class="phaseLabel">Release</text>
+            <text id="ph_cls" text-anchor="middle" x="1585" y="68" class="phaseLabel"></text>
+          </g>
+
+          <!-- row separators -->
+          <line x1="110" y1="240" x2="1660" y2="240" stroke="rgba(255,255,255,.06)"/>
+          <line x1="110" y1="600" x2="1660" y2="600" stroke="rgba(255,255,255,.06)"/>
+
+          <!-- row labels -->
+          <g>
+            <text x="60" y="175" class="rowLabel" transform="rotate(-90 60 175)">Objective</text>
+            <text x="60" y="420" class="rowLabel" transform="rotate(-90 60 420)">Activities</text>
+            <text x="60" y="700" class="rowLabel" transform="rotate(-90 60 700)">Status</text>
+          </g>
+
+          <g id="edges"></g>
+          <g id="nodes"></g>
+
+          <circle id="runner" r="7" fill="var(--accent)" opacity="0.98" filter="url(#activeGlow)"></circle>
+        </svg>
+
+        <div id="popup" class="popup" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const NODES = [
+    { id:'obj_new', x:140, y:120, w:270, h:70, title:'Create new Bug', sub:'Triggers: Incident/Problem/User Story', checks:['Bug created in ADO', 'Severity set', 'Owner assigned'] },
+    { id:'obj_fix', x:480, y:120, w:270, h:70, title:'Fix the Bug', sub:'Code fix', checks:['Fix developed', 'Code reviewed', 'Deployed to test'] },
+    { id:'obj_test', x:820, y:120, w:270, h:70, title:'Test the Bug Fix', sub:'QA', checks:['Test cases ready', 'Execution complete', 'Pass criteria met'] },
+    { id:'obj_rel', x:1160, y:120, w:270, h:70, title:'Deploy to Production', sub:'Release', checks:['Release notes ready', 'CR created', 'Bug closed'] },
+    { id:'bug_analyze', x:140, y:316, w:270, h:64, title:'Analyze the Bug', sub:'Understand impact', checks:['Reproduced', 'Scope confirmed', 'Plan agreed'] },
+    { id:'bug_dev', x:480, y:320, w:270, h:56, title:'Develop & Unit Test', sub:'Code', checks:['Fix code', 'Unit tests passed', 'Build green'] },
+    { id:'bug_review', x:480, y:390, w:270, h:56, title:'Perform Code Review', sub:'Peer review', checks:['PR raised', 'Reviewed', 'Approved'] },
+    { id:'bug_deploy', x:480, y:460, w:270, h:56, title:'Deploy to Test', sub:'Test env', checks:['Package built', 'Deployed', 'Smoke test passed'] },
+    { id:'bug_tc', x:820, y:320, w:270, h:56, title:'Test Case Creation', sub:'QA prep(If required)', checks:['Test Cases created', 'Test Cases reviewed', 'Data ready'] },
+    { id:'bug_exec', x:820, y:390, w:270, h:56, title:'Execute Test Cases', sub:'QA run', checks:['Tests executed','Ready to release'] },
+    { id:'bug_notes', x:1160, y:320, w:270, h:56, title:'Prepare Release Notes', sub:'Technical release notes', checks:['Release notes drafted', 'Reviewed', 'Attached'] },
+    { id:'bug_cr', x:1160, y:390, w:270, h:56, title:'Create CR', sub:'DevOps pipeline', checks:['CR created','Approvals initiated','Schedule confirmed','Release Completed'] },
+    { id:'bug_close', x:1160, y:460, w:270, h:56, title:'Close Bug', sub:'Done', checks:['Verified in prod', 'Bug closed'] },
+    { id:'s_new', x:140, y:650, w:270, h:70, title:'New', sub:'Azure DevOps', checks:['New'] },
+    { id:'s_fix', x:480, y:650, w:270, h:70, title:'Code Fix', sub:'Azure DevOps', checks:['In Development', 'In Code Review', 'Ready for Test Deployment', 'Testing Failed'] },
+    { id:'s_test', x:820, y:650, w:270, h:70, title:'Testing', sub:'Azure DevOps', checks:['Ready for Testing', 'In Testing'] },
+    { id:'s_rel', x:1160, y:650, w:270, h:70, title:'Release', sub:'Azure DevOps', checks:['Ready for Release', 'Ready for Hotfix', 'Closed'] },
+  ];
+
+  const EDGES = [
+
+    ['obj_new','obj_fix'],
+    ['obj_fix','obj_test'],
+    ['obj_test','obj_rel'],
+    ['bug_analyze','bug_dev'],
+    ['bug_dev','bug_review'],
+    ['bug_review','bug_deploy'],
+    ['bug_deploy','bug_tc'],
+    ['bug_tc','bug_exec'],
+    ['bug_exec','bug_notes'],
+    ['bug_notes','bug_cr'],
+    ['bug_cr','bug_close']
+  
+  ];
+
+  const RUN = [
+
+    'bug_analyze', 'bug_dev', 'bug_review', 'bug_deploy', 'bug_tc', 'bug_exec', 'bug_notes', 'bug_cr', 'bug_close'
+  
+  ];
+
+  const svg = document.getElementById('wf');
+  const gNodes = document.getElementById('nodes');
+  const gEdges = document.getElementById('edges');
+  const runner = document.getElementById('runner');
+  const popup  = document.getElementById('popup');
+  const stage  = document.getElementById('stage');
+
+  const byId = Object.fromEntries(NODES.map(n => [n.id,n]));
+  const nodeEls = new Map();
+  const completed = new Set();
+  const edgeEls = [];
+
+  const PHASES = [
+    { minX:0,    maxX:445,  bg:'bg_new', label:'ph_new' },
+    { minX:445,  maxX:785,  bg:'bg_app', label:'ph_app' },
+    { minX:785,  maxX:1125, bg:'bg_ana', label:'ph_ana' },
+    { minX:1125, maxX:1440, bg:'bg_imp', label:'ph_imp' },
+    { minX:1440, maxX:1700, bg:'bg_cls', label:'ph_cls' },
+  ];
+  const phaseEls = PHASES.map(p => ({...p, bgEl:document.getElementById(p.bg), labelEl:document.getElementById(p.label)}));
+
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+  // --- Playback controller (Play/Pause/Auto-run/Restart) ---
+  const ctrl = {
+    isPaused: false,
+    isRunning: false,
+    wantAuto: true,
+    cancelToken: 0, // increments to cancel loops
+    currentStep: 0,
+    inMotion: false,
+  };
+
+  function waitUntilUnpaused(){
+    return new Promise(resolve => {
+      const tick = () => {
+        if (!ctrl.isPaused) return resolve();
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+
+  async function pausibleSleep(ms){
+    const start = performance.now();
+    while (performance.now() - start < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+
+  function mk(tag, attrs={}, parent=null){
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+  function center(n){ return {x:n.x + n.w/2, y:n.y + n.h/2}; }
+  function outPoint(a,b){
+    const ac=center(a), bc=center(b);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:a.x+a.w, y:ac.y} : {x:a.x, y:ac.y};
+    return dy>=0 ? {x:ac.x, y:a.y+a.h} : {x:ac.x, y:a.y};
+  }
+  function inPoint(a,b){
+    const bc=center(b), ac=center(a);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:b.x, y:bc.y} : {x:b.x+b.w, y:bc.y};
+    return dy>=0 ? {x:bc.x, y:b.y} : {x:bc.x, y:b.y+b.h};
+  }
+  function orthoRoundedPath(p1,p2, opts){
+    const r = (opts && opts.r) || 16;
+    const trunkX = (opts && typeof opts.trunkX === 'number') ? opts.trunkX : null;
+
+    if (trunkX !== null){
+      // Route: p1 -> (trunkX, p1.y) -> (trunkX, p2.y) -> p2  (two rounded corners)
+      const xA = trunkX, yA = p1.y;
+      const xB = trunkX, yB = p2.y;
+
+      const dir1 = Math.sign(xA - p1.x) || 1;
+      const dir2 = Math.sign(yB - yA) || 1;
+      const dir3 = Math.sign(p2.x - xB) || 1;
+      const dir4 = Math.sign(yB - yA) || 1;
+
+      const rx1 = Math.min(r, Math.abs(xA - p1.x) * 0.45);
+      const ry1 = Math.min(r, Math.abs(yB - yA) * 0.45);
+      const rx2 = Math.min(r, Math.abs(p2.x - xB) * 0.45);
+      const ry2 = ry1;
+
+      const cc1x = xA - dir1 * rx1;
+      const cc2y = yA + dir2 * ry1;
+      const cc3y = yB - dir4 * ry2;
+      const cc4x = xB + dir3 * rx2;
+
+      return `M ${p1.x} ${p1.y}
+              L ${cc1x} ${yA}
+              Q ${xA} ${yA} ${xA} ${cc2y}
+              L ${xB} ${cc3y}
+              Q ${xB} ${yB} ${cc4x} ${yB}
+              L ${p2.x} ${p2.y}`.replace(/\s+/g,' ');
+    }
+
+    // Fallback legacy mid routing (used for same-column edges)
+    const dx=p2.x-p1.x, dy=p2.y-p1.y;
+    const midX=p1.x+dx*0.55, midY=p1.y+dy*0.55;
+    const horizFirst = Math.abs(dx) >= Math.abs(dy);
+    if (horizFirst){
+      const x1=midX, y1=p1.y, x2=midX, y2=p2.y;
+      const sgnY=(y2-y1)>=0?1:-1, sgnX=(p2.x-x2)>=0?1:-1;
+      const c1=Math.abs(x1-p1.x)<r ? p1.x : x1 - r*Math.sign(x1-p1.x);
+      const c2=Math.abs(y2-y1)<r ? y1 : y1 + r*sgnY;
+      const c3=Math.abs(y2-y1)<r ? y2 : y2 - r*sgnY;
+      const c4=Math.abs(p2.x-x2)<r ? x2 : x2 + r*sgnX;
+      return `M ${p1.x} ${p1.y} L ${c1} ${p1.y} Q ${x1} ${p1.y} ${x1} ${c2} L ${x2} ${c3} Q ${x2} ${y2} ${c4} ${y2} L ${p2.x} ${p2.y}`;
+    } else {
+      const x1=p1.x, y1=midY, x2=p2.x, y2=midY;
+      const sgnX=(x2-x1)>=0?1:-1, sgnY=(p2.y-y2)>=0?1:-1;
+      const c1=Math.abs(y1-p1.y)<r ? p1.y : y1 - r*Math.sign(y1-p1.y);
+      const c2=Math.abs(x2-x1)<r ? x1 : x1 + r*sgnX;
+      const c3=Math.abs(x2-x1)<r ? x2 : x2 - r*sgnX;
+      const c4=Math.abs(p2.y-y2)<r ? y2 : y2 + r*sgnY;
+      return `M ${p1.x} ${p1.y} L ${p1.x} ${c1} Q ${p1.x} ${y1} ${c2} ${y1} L ${c3} ${y2} Q ${x2} ${y2} ${x2} ${c4} L ${p2.x} ${p2.y}`;
+    }
+  }
+
+  // Draw nodes (NO 3-dot badges anymore)
+  for (const n of NODES){
+    const g = mk('g', { 'data-id': n.id }, gNodes);
+    mk('rect', { x:n.x, y:n.y, width:n.w, height:n.h, class:'node-rect' }, g);
+    mk('text', { x:n.x+18, y:n.y+28, class:'node-title' }, g).textContent = n.title;
+    mk('text', { x:n.x+18, y:n.y+48, class:'node-sub' }, g).textContent = n.sub || '';
+    nodeEls.set(n.id, g);
+  }
+
+
+    // --- True multi-lane routing (Use A): lane per SOURCE node for each column transition ---
+  const COLS = [
+    {name:'new', min:0, max:460},
+    {name:'app', min:460, max:800},
+    {name:'ana', min:800, max:1140},
+    {name:'imp', min:1140, max:1480},
+    {name:'cls', min:1480, max:99999},
+  ];
+  function colOf(node){
+    const cx = node.x + node.w/2;
+    const c = COLS.find(x => cx >= x.min && cx < x.max);
+    return c ? c.name : 'unk';
+  }
+  const laneByTransitionAndSource = new Map(); // "fromCol->toCol|fromId" => laneIndex
+  const laneCountByTransition = new Map();     // "fromCol->toCol" => count
+  const LANE_SPACING = 40; // big spacing so trunks never touch
+  function laneIndexFor(fromCol, toCol, fromId){
+    const tKey = `${fromCol}->${toCol}`;
+    const key = `${tKey}|${fromId}`;
+    if (laneByTransitionAndSource.has(key)) return laneByTransitionAndSource.get(key);
+    const n = laneCountByTransition.get(tKey) || 0;
+    laneCountByTransition.set(tKey, n+1);
+    laneByTransitionAndSource.set(key, n);
+    return n;
+  }
+  function laneOffset(idx){
+    if (idx === 0) return 0;
+    const k = Math.ceil(idx/2);
+    const sign = (idx % 2 === 1) ? 1 : -1;
+    return sign * k * LANE_SPACING;
+  }
+
+// Draw edges
+  for (const [aId,bId] of EDGES){
+    const a = byId[aId], b = byId[bId];
+    if (!a || !b) continue;
+
+    const p1 = outPoint(a,b), p2 = inPoint(a,b);
+    const fromCol = colOf(a);
+    const toCol   = colOf(b);
+
+    let d;
+    if (fromCol !== toCol){
+      // Use A: lane chosen by SOURCE node (aId) for each transition
+      const idx = laneIndexFor(fromCol, toCol, aId);
+      const off = laneOffset(idx);
+
+      // Choose a trunkX between the two columns, clamped so it never runs through boxes
+      const minX = Math.min(p1.x, p2.x) + 44;
+      const maxX = Math.max(p1.x, p2.x) - 44;
+      const base = (p1.x + p2.x) / 2;
+      const trunkX = Math.max(minX, Math.min(maxX, base + off));
+
+      d = orthoRoundedPath(p1,p2,{trunkX, r:16});
+    } else {
+      // Same column: keep simple (no trunk)
+      d = orthoRoundedPath(p1,p2,{r:16});
+    }
+
+    const path = mk('path', { d, class:'connector', markerEnd:'url(#arrow)' }, gEdges);
+    path.dataset.from = aId; path.dataset.to = bId;
+    edgeEls.push(path);
+  }
+
+  function clearPhase(){ phaseEls.forEach(p => { p.bgEl?.classList.remove('active'); p.labelEl?.classList.remove('active'); }); }
+  function setPhaseForNode(node){
+    if (!node) return;
+    const cx = node.x + node.w/2;
+    const p = phaseEls.find(ph => cx >= ph.minX && cx < ph.maxX);
+    clearPhase();
+    if (p){ p.bgEl?.classList.add('active'); p.labelEl?.classList.add('active'); }
+  }
+
+  function setPopup(node){
+    if (!node || !node.checks || !node.checks.length) { popup.classList.remove('show'); return; }
+
+    // Build popup with checks hidden initially; we reveal them progressively during the 5s pause
+    const checks = Array.isArray(node.checks) ? node.checks : [];
+    popup.innerHTML =
+      `<h3>${node.title}</h3>` +
+      checks.map((t,i) => `
+        <div class="check hidden" data-idx="${i}">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="txt">${t}</div>
+        </div>`).join('') +
+      `<div class="foot"></div>`;
+
+    const x = node.x + node.w/2, y = node.y + 8;
+    const pt = svg.createSVGPoint(); pt.x=x; pt.y=y;
+    const sp = pt.matrixTransform(svg.getScreenCTM());
+    const rect = stage.getBoundingClientRect();
+    let left = sp.x - rect.left + 18;
+    let top  = sp.y - rect.top + 16;
+
+    popup.style.left = left + 'px';
+    popup.style.top  = top  + 'px';
+    popup.classList.add('show');
+  }
+
+  function resetPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.add('hidden'));
+  }
+
+  function showPopupCheck(idx){
+    const el = popup.querySelector(`.check[data-idx="${idx}"]`);
+    if (!el) return;
+    el.classList.remove('hidden');
+    // subtle focus pulse
+    el.classList.add('pulse');
+    setTimeout(()=>el.classList.remove('pulse'), 220);
+  }
+
+  function showAllPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.remove('hidden'));
+  }
+
+  function clearActive(){
+    clearPhase();
+    document.querySelectorAll('.node-rect.active').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.connector.active').forEach(el => el.classList.remove('active'));
+  }
+
+function resetAllVisualState(){
+  // Clear phases, active styles, completed styles, popup, and runner position
+  clearPhase();
+  // clear active
+  document.querySelectorAll('.node-rect.active').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.connector.active').forEach(el => el.classList.remove('active'));
+  // clear completed
+  completed.clear();
+  nodeEls.forEach((gEl) => {
+    gEl.classList.remove('completed');
+    const r = gEl.querySelector('rect');
+    if (r){
+      r.classList.remove('completed');
+      r.classList.remove('active');
+    }
+  });
+  // popup reset
+  popup.classList.remove('show');
+  popup.innerHTML = '';
+  // reset runner to start of first edge if possible
+  const firstId = RUN[0];
+  const nextId = RUN[1];
+  const firstPath = edgeEls.find(p => p.dataset.from === firstId && p.dataset.to === nextId);
+  if (firstPath){
+    const p0 = firstPath.getPointAtLength(0);
+    runner.setAttribute('cx', p0.x);
+    runner.setAttribute('cy', p0.y);
+  }
+}
+  function activateNode(id){
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (r) r.classList.add('active');
+    // if already completed, keep completed styling
+    if (completed.has(id)){
+      g?.classList.add('completed');
+      r?.classList.add('completed');
+    }
+  }
+  function markCompleted(id){
+    if (!id) return;
+    completed.add(id);
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (g) g.classList.add('completed');
+    if (r) r.classList.add('completed');
+    showAllPopupChecks();
+  }
+
+  async function waitMs(ms, localToken){
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+  async function revealChecksDuringPause(id, node, localToken, totalMs=5000){
+    const checks = Array.isArray(node?.checks) ? node.checks : [];
+    const shown = Math.min(checks.length, 6);
+    if (shown <= 0){
+      await waitMs(totalMs, localToken);
+      return;
+    }
+
+    // spread ticks across the pause (tick… tick… tick…)
+    const gap = totalMs / (shown + 1);
+    for (let i=0;i<shown;i++){
+      await waitMs(gap, localToken);
+      showPopupCheck(i);
+    }
+    await waitMs(gap, localToken);
+  }
+
+
+  function activateEdge(aId,bId){
+    const p = edgeEls.find(e => e.dataset.from === aId && e.dataset.to === bId);
+    if (p) p.classList.add('active');
+    return p || null;
+  }
+  async function moveAlong(path, durationMs, localToken){
+    const len = path.getTotalLength();
+    const start = performance.now();
+    const p0 = path.getPointAtLength(0);
+    runner.setAttribute('cx', p0.x); runner.setAttribute('cy', p0.y);
+    return new Promise((resolve, reject) => {
+      function tick(now){
+        if (ctrl.cancelToken !== localToken) return reject(new Error("cancelled"));
+        if (ctrl.isPaused) return requestAnimationFrame(tick);
+        const t = Math.min(1, (now - start) / durationMs);
+        const p = path.getPointAtLength(len * t);
+        runner.setAttribute('cx', p.x); runner.setAttribute('cy', p.y);
+        if (t >= 1) resolve(); else requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  async function run(fromStep=0){
+    const localToken = ++ctrl.cancelToken;
+    ctrl.isRunning = true;
+    ctrl.currentStep = Math.max(0, Math.min(RUN.length-1, fromStep));
+
+    // small settle
+    await sleep(200);
+
+    for (let i = ctrl.currentStep; i < RUN.length; i++){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      ctrl.currentStep = i;
+
+      const id = RUN[i], node = byId[id];
+      clearActive();
+      activateNode(id);
+      setPhaseForNode(node);
+      setPopup(node);
+
+      // wait 5 sec, but pause-able
+      while (true){
+        if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+        if (!ctrl.isPaused) break;
+        await new Promise(r => requestAnimationFrame(r));
+      }
+            // 5 seconds pause with progressive ticks (Visio-like)
+      await revealChecksDuringPause(id, node, localToken, 5000);
+
+      const nextId = RUN[i+1];
+      if (!nextId) break;
+
+      popup.classList.remove('show');
+      // mark current step as completed (show green checks)
+      markCompleted(id);
+      const path = edgeEls.find(p => p.dataset.from === id && p.dataset.to === nextId);
+      if (!path) continue;
+
+      activateEdge(id, nextId);
+      await moveAlong(path, 1700, localToken);
+      await new Promise(r => setTimeout(r, 140));
+    }
+
+    popup.classList.remove('show');
+    clearPhase();
+    ctrl.isRunning = false;
+  }
+
+  
+  // --- UI wiring ---
+  const btnAuto = document.getElementById('btnAuto');
+  const btnPlay = document.getElementById('btnPlay');
+  const btnPause = document.getElementById('btnPause');
+  const btnRestart = document.getElementById('btnRestart');
+
+  function setBtnState(){
+    btnAuto?.classList.toggle('isOn', ctrl.wantAuto);
+    btnPause?.classList.toggle('isOn', ctrl.isPaused);
+  }
+  setBtnState();
+
+  btnAuto?.addEventListener('click', () => {
+    ctrl.wantAuto = true;
+    ctrl.isPaused = false;
+    setBtnState();
+    // restart autorun from beginning
+    ctrl.cancelToken++;
+    resetAllVisualState();
+    run(0).catch(()=>{});
+  });
+
+  btnPlay?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    // resume: if not running, start from current step
+    if (!ctrl.isRunning){
+      run(ctrl.currentStep || 0).catch(()=>{});
+    }
+  });
+
+  btnPause?.addEventListener('click', () => {
+    ctrl.isPaused = true;
+    ctrl.wantAuto = false;
+    setBtnState();
+  });
+
+  btnRestart?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    ctrl.cancelToken++;
+    resetAllVisualState();
+    run(0).catch(()=>{});
+  });
+
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => { resetAllVisualState(); run(0).catch(()=>{}); });
+  } else { resetAllVisualState(); run(0).catch(()=>{}); }
+})();
+</script>
+</body>
+</html>
+
+</template>
+<template id="wf_incident">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Incident Workflow </title>
+<style>
+  :root{
+    --bg0:#06070a;
+    --bg1:#0b0e13;
+    --text:#e9eef8;
+    --muted:#9aa6bd;
+    --card: rgba(0,0,0,.35);
+    --stroke: rgba(255,255,255,.10);
+    --accent:#f7d64a;
+    --ok:#38d87b;
+  }
+  html,body{height:100%; margin:0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    background:
+      radial-gradient(1200px 700px at 30% 70%, rgba(51,108,255,.18), transparent 60%),
+      radial-gradient(900px 550px at 75% 80%, rgba(255,136,55,.12), transparent 60%),
+      linear-gradient(180deg, var(--bg0), var(--bg1));
+    color:var(--text);
+  }
+  .wrap{max-width: 2000px; margin: 0 auto; padding: 18px 18px 24px;}
+  .topbar{display:flex; align-items:center; justify-content:flex-end; margin-bottom: 14px;}
+  
+  .controls{display:flex; gap:10px; align-items:center;}
+  .btn{
+    appearance:none; border:1px solid rgba(255,255,255,.10);
+    background: rgba(255,255,255,.04);
+    color: rgba(233,238,248,.85);
+    padding:10px 12px;
+    border-radius: 999px;
+    font-size:12.5px;
+    cursor:pointer;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    backdrop-filter: blur(10px);
+    user-select:none;
+  }
+  .btn:hover{border-color: rgba(247,214,74,.35); background: rgba(247,214,74,.08); color: rgba(247,214,74,.95);}
+  .btn:active{transform: translateY(1px);}
+  .btn.isOn{border-color: rgba(247,214,74,.45); background: rgba(247,214,74,.10); color: rgba(247,214,74,.98);}
+
+  .pill{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 14px;
+    border-radius:999px;
+    background: rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.08);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    backdrop-filter: blur(10px);
+    font-size:12.5px; color: rgba(233,238,248,.78);
+    user-select:none;
+  }
+  .dot{width:7px; height:7px; border-radius:50%; background: var(--accent); box-shadow: 0 0 16px rgba(247,214,74,.9);}
+  .card{
+    position: relative;
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,.08);
+    background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.02));
+    box-shadow: 0 28px 70px rgba(0,0,0,.55);
+    overflow:hidden;
+  }
+  .card::before{
+    content:"";
+    position:absolute; inset:0;
+    background:
+      radial-gradient(800px 500px at 30% 70%, rgba(66,132,255,.18), transparent 60%),
+      radial-gradient(700px 450px at 80% 80%, rgba(255,164,72,.12), transparent 60%);
+    opacity:.6;
+    pointer-events:none;
+  }
+  .cardInner{position:relative; padding:18px 18px 12px;}
+  h1{margin:0; font-size: 26px; letter-spacing:.2px;}
+  .subtitle{margin-top:6px; color: rgba(233,238,248,.65); font-size: 13px;}
+
+  .svgWrap{position:relative; padding: 4px 10px 18px; overflow:auto;}
+  svg{width:1700px; height:780px; display:block; max-width:none;}
+
+  .phaseLabel{
+    font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.35);
+  }
+  .phaseLabel.active{
+    fill: rgba(247,214,74,.96);
+  }
+  .phaseBg{
+    fill: rgba(255,255,255,.03);
+    stroke: rgba(255,255,255,.06);
+  }
+  .phaseBg.active{
+    fill: rgba(247,214,74,.14);
+    stroke: rgba(247,214,74,.38);
+  }
+
+  .rowLabel{
+    font-size:12px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.40);
+  }
+
+  .node-title{font-size:14px; font-weight:750; fill: var(--text);}
+  .node-sub{font-size:11px; fill: rgba(233,238,248,.55);}
+  .node-rect{
+    fill: var(--card);
+    stroke: rgba(255,255,255,.12);
+    stroke-width: 1.2;
+    rx: 14; ry: 14;
+    filter: url(#softGlow);
+  }
+  .node-rect.active{
+    stroke: rgba(247,214,74,.55);
+    filter: url(#activeGlow);
+  }
+  .connector{
+    fill:none;
+    stroke: rgba(233,238,248,.22);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+  }
+  .connector.active{ stroke: rgba(247,214,74,.52); }
+  .arrowHead{fill: rgba(233,238,248,.22);}
+
+  .popup{
+    position:absolute;
+    min-width: 260px;
+    max-width: 340px;
+    background: rgba(6,8,12,.82);
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 14px;
+    padding: 12px 12px 10px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.65);
+    backdrop-filter: blur(10px);
+    transform: translate(-50%, -110%);
+    opacity:0; pointer-events:none;
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  .popup.show{opacity:1; transform: translate(-50%, -118%);}
+  .popup h3{margin:0 0 8px; font-size: 14px;}
+  .check{display:flex; align-items:flex-start; gap:10px; margin:7px 0; color: rgba(233,238,248,.82); font-size:12.5px;}
+  .check .ic{
+    width:16px; height:16px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.18);
+    display:grid; place-items:center;
+    color: var(--ok);
+    flex:0 0 auto;
+  }
+  .check .ic svg{width:12px;height:12px}
+  .foot{margin-top:10px; font-size:11px; color: rgba(233,238,248,.45)}
+
+  .node-rect.completed{
+    stroke: rgba(34,197,94,.85);
+    filter: drop-shadow(0 0 10px rgba(34,197,94,.22));
+  }
+
+  .check.hidden{ opacity:0; transform: translateY(2px); max-height:0; margin-top:0; padding-top:0; padding-bottom:0; overflow:hidden; }
+  .check{ transition: opacity .22s ease, transform .22s ease, max-height .22s ease; max-height:48px; }
+  .check.pulse{ filter: drop-shadow(0 0 10px rgba(250,204,21,.25)); }
+  .check .txt{ opacity:.92; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    
+    <div class="topbar">
+      <div class="pill"><span class="dot"></span> Auto-run • Yellow dot follows the Incident process</div>
+      <div class="controls" role="group" aria-label="Flow controls">
+        <button id="btnAuto" class="btn" type="button" title="Auto-run from start">Auto-run</button>
+        <button id="btnPlay" class="btn" type="button" title="Play / Resume">Play</button>
+        <button id="btnPause" class="btn" type="button" title="Pause">Pause</button>
+        <button id="btnRestart" class="btn" type="button" title="Restart from beginning">Restart</button>
+      </div>
+    </div>
+
+
+    <div class="card">
+      <div class="cardInner">
+        <h1>Incident Workflow</h1>
+        <div class="subtitle"></div>
+      </div>
+
+      <div class="svgWrap" id="stage">
+        <svg id="wf" viewBox="0 0 1700 780" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Problem workflow diagram">
+          <defs>
+            <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="activeGlow" x="-40%" y="-40%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="8" result="b"/>
+              <feColorMatrix in="b" type="matrix" values="
+                1 0 0 0 0
+                0 1 0 0 0
+                0 0 1 0 0
+                0 0 0 0.75 0" result="c"/>
+              <feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" class="arrowHead"/>
+            </marker>
+          </defs>
+
+          <!-- Phase bar -->
+          <g id="phaseBar">
+            <rect id="bg_new" class="phaseBg" x="140" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_app" class="phaseBg" x="480" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_ana" class="phaseBg" x="820" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_imp" class="phaseBg" x="1160" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_cls" class="phaseBg" x="1490" y="42" width="1" height="38" rx="12" ry="12"/> opacity="0" />
+
+            <text id="ph_new" text-anchor="middle" x="275" y="68" class="phaseLabel">New</text>
+            <text id="ph_app" text-anchor="middle" x="615" y="68" class="phaseLabel">In Progress</text>
+            <text id="ph_ana" text-anchor="middle" x="955" y="68" class="phaseLabel">Resolved</text>
+            <text id="ph_imp" text-anchor="middle" x="1295" y="68" class="phaseLabel">Closed</text>
+            <text id="ph_cls" text-anchor="middle" x="1585" y="68" class="phaseLabel"></text>
+          </g>
+
+          <!-- row separators -->
+          <line x1="110" y1="240" x2="1660" y2="240" stroke="rgba(255,255,255,.06)"/>
+          <line x1="110" y1="600" x2="1660" y2="600" stroke="rgba(255,255,255,.06)"/>
+
+          <!-- row labels -->
+          <g>
+            <text x="60" y="175" class="rowLabel" transform="rotate(-90 60 175)">Objective</text>
+            <text x="60" y="420" class="rowLabel" transform="rotate(-90 60 420)">Activities</text>
+            <text x="60" y="700" class="rowLabel" transform="rotate(-90 60 700)">Status</text>
+          </g>
+
+          <g id="edges"></g>
+          <g id="nodes"></g>
+
+          <circle id="runner" r="7" fill="var(--accent)" opacity="0.98" filter="url(#activeGlow)"></circle>
+        </svg>
+
+        <div id="popup" class="popup" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const NODES = [
+    { id:'obj_new', x:140, y:120, w:270, h:70, title:'Create new Incident', sub:'Triggers: any user issue (prod)',
+    checks:['Incident record created', 'Category/priority set', 'Owner assigned'] },
+    { id:'obj_prog', x:480, y:120, w:270, h:70, title:'Analyze & Fix', sub:'Work the incident', 
+    checks:['Issue analyzed', 'Fix approach chosen', 'Work tracked to completion'] },
+    { id:'obj_res', x:820, y:120, w:270, h:70, title:'Release fix', sub:'Deploy + communicate', 
+    checks:['CR raised', 'Fix released to production', 'User notified'] },
+    { id:'obj_cls', x:1160, y:120, w:270, h:70, title:'Close Incident', sub:'User confirmation', 
+    checks:['User confirmed', 'Closure notes updated', 'Incident closed'] },
+    { id:'inc_review', x:140, y:250, w:270, h:64, title:'Review & Assign', sub:'Triage', 
+    checks:['Validate issue', 'Assign support group', 'Set SLA/priority'] },
+    { id:'inc_analyze', x:480, y:254, w:270, h:56, title:'Analyze the Incident', sub:'Reproduce • Logs', 
+    checks:['Reproduced/understood', 'Logs gathered', 'Root cause suspected'] },
+    { id:'inc_bug', x:480, y:325, w:270, h:56, title:'Create Bug', sub:'Azure DevOps', 
+    checks:['Bug created', 'Linked to incident', 'Priority set'] },
+    { id:'inc_dev', x:480, y:396, w:270, h:56, title:'Develop & Unit Test', sub:'Code', 
+    checks:['Fix coded', 'Unit tests pass'] },
+    { id:'inc_coderev', x:480, y:467, w:270, h:56, title:'Perform Code Review', sub:'Peer review', 
+    checks:['PR raised', 'Review complete', 'Approved'] },
+    { id:'inc_test', x:480, y:538, w:270, h:56, title:'Test', sub:'QA / Verification', 
+    checks:['Test executed', 'Regression ok', 'Ready to release'] },
+    { id:'inc_cr', x:820, y:254, w:270, h:56, title:'Create CR', sub:'ServiceNow', 
+    checks:['CR created', 'Change window set', 'Approvals obtained'] },
+    { id:'inc_release', x:820, y:325, w:270, h:56, title:'Release to Production', sub:'Deploy', 
+    checks:['Deployment done', 'Monitoring ok'] },
+    { id:'inc_update', x:820, y:396, w:270, h:56, title:'Update Resolution Info', sub:'Document', 
+    checks:['Root cause documented', 'Fix details added', 'Knowledge articles updated'] },
+    { id:'inc_inform', x:820, y:467, w:270, h:56, title:'Inform User', sub:'Communication', 
+    checks:['User notified', 'Steps shared', 'Confirmation requested'] },
+    { id:'inc_close', x:1160, y:254, w:270, h:56, title:'Close Incident', sub:'On user confirmation', 
+    checks:['User confirmed', 'Incident closed', 'Metrics captured'] },
+    { id:'s_new', x:140, y:650, w:270, h:70, title:'New', sub:'ServiceNow', 
+    checks:['New'] },
+    { id:'s_prog', x:480, y:650, w:270, h:70, title:'In Progress / On Hold', sub:'ServiceNow', 
+    checks:['In Progress', 'On Hold'] },
+    { id:'s_res', x:820, y:650, w:270, h:70, title:'Resolved', sub:'ServiceNow', 
+    checks:['Resolved'] },
+    { id:'s_cls', x:1160, y:650, w:270, h:70, title:'Closed', sub:'ServiceNow', 
+    checks:['Closed'] },
+  ];
+
+  const EDGES = [
+
+    ['obj_new','obj_prog'],
+    ['obj_prog','obj_res'],
+    ['obj_res','obj_cls'],
+    ['inc_review','inc_analyze'],
+    ['inc_analyze','inc_bug'],
+    ['inc_bug','inc_dev'],
+    ['inc_dev','inc_coderev'],
+    ['inc_coderev','inc_test'],
+    ['inc_test','inc_cr'],
+    ['inc_cr','inc_release'],
+    ['inc_release','inc_update'],
+    ['inc_update','inc_inform'],
+    ['inc_inform','inc_close']
+  
+  ];
+
+  const RUN = [
+
+    'inc_review', 'inc_analyze', 'inc_bug', 'inc_dev', 'inc_coderev', 'inc_test', 'inc_cr', 'inc_release', 'inc_update', 'inc_inform', 'inc_close'
+  
+  ];
+
+  const svg = document.getElementById('wf');
+  const gNodes = document.getElementById('nodes');
+  const gEdges = document.getElementById('edges');
+  const runner = document.getElementById('runner');
+  const popup  = document.getElementById('popup');
+  const stage  = document.getElementById('stage');
+
+  const byId = Object.fromEntries(NODES.map(n => [n.id,n]));
+  const nodeEls = new Map();
+  const completed = new Set();
+  const edgeEls = [];
+
+  const PHASES = [
+    { minX:0,    maxX:445,  bg:'bg_new', label:'ph_new' },
+    { minX:445,  maxX:785,  bg:'bg_app', label:'ph_app' },
+    { minX:785,  maxX:1125, bg:'bg_ana', label:'ph_ana' },
+    { minX:1125, maxX:1440, bg:'bg_imp', label:'ph_imp' },
+    { minX:1440, maxX:1700, bg:'bg_cls', label:'ph_cls' },
+  ];
+  const phaseEls = PHASES.map(p => ({...p, bgEl:document.getElementById(p.bg), labelEl:document.getElementById(p.label)}));
+
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+  // --- Playback controller (Play/Pause/Auto-run/Restart) ---
+  const ctrl = {
+    isPaused: false,
+    isRunning: false,
+    wantAuto: true,
+    cancelToken: 0, // increments to cancel loops
+    currentStep: 0,
+    inMotion: false,
+  };
+
+  function waitUntilUnpaused(){
+    return new Promise(resolve => {
+      const tick = () => {
+        if (!ctrl.isPaused) return resolve();
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+
+  async function pausibleSleep(ms){
+    const start = performance.now();
+    while (performance.now() - start < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+
+  function mk(tag, attrs={}, parent=null){
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+  function center(n){ return {x:n.x + n.w/2, y:n.y + n.h/2}; }
+  function outPoint(a,b){
+    const ac=center(a), bc=center(b);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:a.x+a.w, y:ac.y} : {x:a.x, y:ac.y};
+    return dy>=0 ? {x:ac.x, y:a.y+a.h} : {x:ac.x, y:a.y};
+  }
+  function inPoint(a,b){
+    const bc=center(b), ac=center(a);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:b.x, y:bc.y} : {x:b.x+b.w, y:bc.y};
+    return dy>=0 ? {x:bc.x, y:b.y} : {x:bc.x, y:b.y+b.h};
+  }
+  function orthoRoundedPath(p1,p2, opts){
+    const r = (opts && opts.r) || 16;
+    const trunkX = (opts && typeof opts.trunkX === 'number') ? opts.trunkX : null;
+
+    if (trunkX !== null){
+      // Route: p1 -> (trunkX, p1.y) -> (trunkX, p2.y) -> p2  (two rounded corners)
+      const xA = trunkX, yA = p1.y;
+      const xB = trunkX, yB = p2.y;
+
+      const dir1 = Math.sign(xA - p1.x) || 1;
+      const dir2 = Math.sign(yB - yA) || 1;
+      const dir3 = Math.sign(p2.x - xB) || 1;
+      const dir4 = Math.sign(yB - yA) || 1;
+
+      const rx1 = Math.min(r, Math.abs(xA - p1.x) * 0.45);
+      const ry1 = Math.min(r, Math.abs(yB - yA) * 0.45);
+      const rx2 = Math.min(r, Math.abs(p2.x - xB) * 0.45);
+      const ry2 = ry1;
+
+      const cc1x = xA - dir1 * rx1;
+      const cc2y = yA + dir2 * ry1;
+      const cc3y = yB - dir4 * ry2;
+      const cc4x = xB + dir3 * rx2;
+
+      return `M ${p1.x} ${p1.y}
+              L ${cc1x} ${yA}
+              Q ${xA} ${yA} ${xA} ${cc2y}
+              L ${xB} ${cc3y}
+              Q ${xB} ${yB} ${cc4x} ${yB}
+              L ${p2.x} ${p2.y}`.replace(/\s+/g,' ');
+    }
+
+    // Fallback legacy mid routing (used for same-column edges)
+    const dx=p2.x-p1.x, dy=p2.y-p1.y;
+    const midX=p1.x+dx*0.55, midY=p1.y+dy*0.55;
+    const horizFirst = Math.abs(dx) >= Math.abs(dy);
+    if (horizFirst){
+      const x1=midX, y1=p1.y, x2=midX, y2=p2.y;
+      const sgnY=(y2-y1)>=0?1:-1, sgnX=(p2.x-x2)>=0?1:-1;
+      const c1=Math.abs(x1-p1.x)<r ? p1.x : x1 - r*Math.sign(x1-p1.x);
+      const c2=Math.abs(y2-y1)<r ? y1 : y1 + r*sgnY;
+      const c3=Math.abs(y2-y1)<r ? y2 : y2 - r*sgnY;
+      const c4=Math.abs(p2.x-x2)<r ? x2 : x2 + r*sgnX;
+      return `M ${p1.x} ${p1.y} L ${c1} ${p1.y} Q ${x1} ${p1.y} ${x1} ${c2} L ${x2} ${c3} Q ${x2} ${y2} ${c4} ${y2} L ${p2.x} ${p2.y}`;
+    } else {
+      const x1=p1.x, y1=midY, x2=p2.x, y2=midY;
+      const sgnX=(x2-x1)>=0?1:-1, sgnY=(p2.y-y2)>=0?1:-1;
+      const c1=Math.abs(y1-p1.y)<r ? p1.y : y1 - r*Math.sign(y1-p1.y);
+      const c2=Math.abs(x2-x1)<r ? x1 : x1 + r*sgnX;
+      const c3=Math.abs(x2-x1)<r ? x2 : x2 - r*sgnX;
+      const c4=Math.abs(p2.y-y2)<r ? y2 : y2 + r*sgnY;
+      return `M ${p1.x} ${p1.y} L ${p1.x} ${c1} Q ${p1.x} ${y1} ${c2} ${y1} L ${c3} ${y2} Q ${x2} ${y2} ${x2} ${c4} L ${p2.x} ${p2.y}`;
+    }
+  }
+
+  // Draw nodes (NO 3-dot badges anymore)
+  for (const n of NODES){
+    const g = mk('g', { 'data-id': n.id }, gNodes);
+    mk('rect', { x:n.x, y:n.y, width:n.w, height:n.h, class:'node-rect' }, g);
+    mk('text', { x:n.x+18, y:n.y+28, class:'node-title' }, g).textContent = n.title;
+    mk('text', { x:n.x+18, y:n.y+48, class:'node-sub' }, g).textContent = n.sub || '';
+    nodeEls.set(n.id, g);
+  }
+
+
+    // --- True multi-lane routing (Use A): lane per SOURCE node for each column transition ---
+  const COLS = [
+    {name:'new', min:0, max:460},
+    {name:'app', min:460, max:800},
+    {name:'ana', min:800, max:1140},
+    {name:'imp', min:1140, max:1480},
+    {name:'cls', min:1480, max:99999},
+  ];
+  function colOf(node){
+    const cx = node.x + node.w/2;
+    const c = COLS.find(x => cx >= x.min && cx < x.max);
+    return c ? c.name : 'unk';
+  }
+  const laneByTransitionAndSource = new Map(); // "fromCol->toCol|fromId" => laneIndex
+  const laneCountByTransition = new Map();     // "fromCol->toCol" => count
+  const LANE_SPACING = 40; // big spacing so trunks never touch
+  function laneIndexFor(fromCol, toCol, fromId){
+    const tKey = `${fromCol}->${toCol}`;
+    const key = `${tKey}|${fromId}`;
+    if (laneByTransitionAndSource.has(key)) return laneByTransitionAndSource.get(key);
+    const n = laneCountByTransition.get(tKey) || 0;
+    laneCountByTransition.set(tKey, n+1);
+    laneByTransitionAndSource.set(key, n);
+    return n;
+  }
+  function laneOffset(idx){
+    if (idx === 0) return 0;
+    const k = Math.ceil(idx/2);
+    const sign = (idx % 2 === 1) ? 1 : -1;
+    return sign * k * LANE_SPACING;
+  }
+
+// Draw edges
+  for (const [aId,bId] of EDGES){
+    const a = byId[aId], b = byId[bId];
+    if (!a || !b) continue;
+
+    const p1 = outPoint(a,b), p2 = inPoint(a,b);
+    const fromCol = colOf(a);
+    const toCol   = colOf(b);
+
+    let d;
+    if (fromCol !== toCol){
+      // Use A: lane chosen by SOURCE node (aId) for each transition
+      const idx = laneIndexFor(fromCol, toCol, aId);
+      const off = laneOffset(idx);
+
+      // Choose a trunkX between the two columns, clamped so it never runs through boxes
+      const minX = Math.min(p1.x, p2.x) + 44;
+      const maxX = Math.max(p1.x, p2.x) - 44;
+      const base = (p1.x + p2.x) / 2;
+      const trunkX = Math.max(minX, Math.min(maxX, base + off));
+
+      d = orthoRoundedPath(p1,p2,{trunkX, r:16});
+    } else {
+      // Same column: keep simple (no trunk)
+      d = orthoRoundedPath(p1,p2,{r:16});
+    }
+
+    const path = mk('path', { d, class:'connector', markerEnd:'url(#arrow)' }, gEdges);
+    path.dataset.from = aId; path.dataset.to = bId;
+    edgeEls.push(path);
+  }
+
+  function clearPhase(){ phaseEls.forEach(p => { p.bgEl?.classList.remove('active'); p.labelEl?.classList.remove('active'); }); }
+  function setPhaseForNode(node){
+    if (!node) return;
+    const cx = node.x + node.w/2;
+    const p = phaseEls.find(ph => cx >= ph.minX && cx < ph.maxX);
+    clearPhase();
+    if (p){ p.bgEl?.classList.add('active'); p.labelEl?.classList.add('active'); }
+  }
+
+  function setPopup(node){
+    if (!node || !node.checks || !node.checks.length) { popup.classList.remove('show'); return; }
+
+    // Build popup with checks hidden initially; we reveal them progressively during the 5s pause
+    const checks = Array.isArray(node.checks) ? node.checks : [];
+    popup.innerHTML =
+      `<h3>${node.title}</h3>` +
+      checks.map((t,i) => `
+        <div class="check hidden" data-idx="${i}">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="txt">${t}</div>
+        </div>`).join('') +
+      `<div class="foot"></div>`;
+
+    const x = node.x + node.w/2, y = node.y + 8;
+    const pt = svg.createSVGPoint(); pt.x=x; pt.y=y;
+    const sp = pt.matrixTransform(svg.getScreenCTM());
+    const rect = stage.getBoundingClientRect();
+    let left = sp.x - rect.left + 18;
+    let top  = sp.y - rect.top + 16;
+
+    popup.style.left = left + 'px';
+    popup.style.top  = top  + 'px';
+    popup.classList.add('show');
+  }
+
+  function resetPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.add('hidden'));
+  }
+
+  function showPopupCheck(idx){
+    const el = popup.querySelector(`.check[data-idx="${idx}"]`);
+    if (!el) return;
+    el.classList.remove('hidden');
+    // subtle focus pulse
+    el.classList.add('pulse');
+    setTimeout(()=>el.classList.remove('pulse'), 220);
+  }
+
+  function showAllPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.remove('hidden'));
+  }
+
+  function clearActive(){
+    clearPhase();
+    document.querySelectorAll('.node-rect.active').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.connector.active').forEach(el => el.classList.remove('active'));
+  }
+
+function resetAllVisualState(){
+  // Clear phases, active styles, completed styles, popup, and runner position
+  clearPhase();
+  // clear active
+  document.querySelectorAll('.node-rect.active').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.connector.active').forEach(el => el.classList.remove('active'));
+  // clear completed
+  completed.clear();
+  nodeEls.forEach((gEl) => {
+    gEl.classList.remove('completed');
+    const r = gEl.querySelector('rect');
+    if (r){
+      r.classList.remove('completed');
+      r.classList.remove('active');
+    }
+  });
+  // popup reset
+  popup.classList.remove('show');
+  popup.innerHTML = '';
+  // reset runner to start of first edge if possible
+  const firstId = RUN[0];
+  const nextId = RUN[1];
+  const firstPath = edgeEls.find(p => p.dataset.from === firstId && p.dataset.to === nextId);
+  if (firstPath){
+    const p0 = firstPath.getPointAtLength(0);
+    runner.setAttribute('cx', p0.x);
+    runner.setAttribute('cy', p0.y);
+  }
+}
+  function activateNode(id){
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (r) r.classList.add('active');
+    // if already completed, keep completed styling
+    if (completed.has(id)){
+      g?.classList.add('completed');
+      r?.classList.add('completed');
+    }
+  }
+  function markCompleted(id){
+    if (!id) return;
+    completed.add(id);
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (g) g.classList.add('completed');
+    if (r) r.classList.add('completed');
+    showAllPopupChecks();
+  }
+
+  async function waitMs(ms, localToken){
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+  async function revealChecksDuringPause(id, node, localToken, totalMs=5000){
+    const checks = Array.isArray(node?.checks) ? node.checks : [];
+    const shown = Math.min(checks.length, 6);
+    if (shown <= 0){
+      await waitMs(totalMs, localToken);
+      return;
+    }
+
+    // spread ticks across the pause (tick… tick… tick…)
+    const gap = totalMs / (shown + 1);
+    for (let i=0;i<shown;i++){
+      await waitMs(gap, localToken);
+      showPopupCheck(i);
+    }
+    await waitMs(gap, localToken);
+  }
+
+
+  function activateEdge(aId,bId){
+    const p = edgeEls.find(e => e.dataset.from === aId && e.dataset.to === bId);
+    if (p) p.classList.add('active');
+    return p || null;
+  }
+  async function moveAlong(path, durationMs, localToken){
+    const len = path.getTotalLength();
+    const start = performance.now();
+    const p0 = path.getPointAtLength(0);
+    runner.setAttribute('cx', p0.x); runner.setAttribute('cy', p0.y);
+    return new Promise((resolve, reject) => {
+      function tick(now){
+        if (ctrl.cancelToken !== localToken) return reject(new Error("cancelled"));
+        if (ctrl.isPaused) return requestAnimationFrame(tick);
+        const t = Math.min(1, (now - start) / durationMs);
+        const p = path.getPointAtLength(len * t);
+        runner.setAttribute('cx', p.x); runner.setAttribute('cy', p.y);
+        if (t >= 1) resolve(); else requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  async function run(fromStep=0){
+    const localToken = ++ctrl.cancelToken;
+    ctrl.isRunning = true;
+    ctrl.currentStep = Math.max(0, Math.min(RUN.length-1, fromStep));
+
+    // small settle
+    await sleep(200);
+
+    for (let i = ctrl.currentStep; i < RUN.length; i++){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      ctrl.currentStep = i;
+
+      const id = RUN[i], node = byId[id];
+      clearActive();
+      activateNode(id);
+      setPhaseForNode(node);
+      setPopup(node);
+
+      // wait 5 sec, but pause-able
+      while (true){
+        if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+        if (!ctrl.isPaused) break;
+        await new Promise(r => requestAnimationFrame(r));
+      }
+            // 5 seconds pause with progressive ticks (Visio-like)
+      await revealChecksDuringPause(id, node, localToken, 5000);
+
+      const nextId = RUN[i+1];
+      if (!nextId) break;
+
+      popup.classList.remove('show');
+      // mark current step as completed (show green checks)
+      markCompleted(id);
+      const path = edgeEls.find(p => p.dataset.from === id && p.dataset.to === nextId);
+      if (!path) continue;
+
+      activateEdge(id, nextId);
+      await moveAlong(path, 1700, localToken);
+      await new Promise(r => setTimeout(r, 140));
+    }
+
+    popup.classList.remove('show');
+    clearPhase();
+    ctrl.isRunning = false;
+  }
+
+  
+  // --- UI wiring ---
+  const btnAuto = document.getElementById('btnAuto');
+  const btnPlay = document.getElementById('btnPlay');
+  const btnPause = document.getElementById('btnPause');
+  const btnRestart = document.getElementById('btnRestart');
+
+  function setBtnState(){
+    btnAuto?.classList.toggle('isOn', ctrl.wantAuto);
+    btnPause?.classList.toggle('isOn', ctrl.isPaused);
+  }
+  setBtnState();
+
+  btnAuto?.addEventListener('click', () => {
+    ctrl.wantAuto = true;
+    ctrl.isPaused = false;
+    setBtnState();
+    // restart autorun from beginning
+    ctrl.cancelToken++;
+    resetAllVisualState();
+    run(0).catch(()=>{});
+  });
+
+  btnPlay?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    // resume: if not running, start from current step
+    if (!ctrl.isRunning){
+      run(ctrl.currentStep || 0).catch(()=>{});
+    }
+  });
+
+  btnPause?.addEventListener('click', () => {
+    ctrl.isPaused = true;
+    ctrl.wantAuto = false;
+    setBtnState();
+  });
+
+  btnRestart?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    ctrl.cancelToken++;
+    resetAllVisualState();
+    run(0).catch(()=>{});
+  });
+
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => { resetAllVisualState(); run(0).catch(()=>{}); });
+  } else { resetAllVisualState(); run(0).catch(()=>{}); }
+})();
+</script>
+</body>
+</html>
+
+</template>
+<template id="wf_problem">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Problem Workflow </title>
+<style>
+  :root{
+    --bg0:#06070a;
+    --bg1:#0b0e13;
+    --text:#e9eef8;
+    --muted:#9aa6bd;
+    --card: rgba(0,0,0,.35);
+    --stroke: rgba(255,255,255,.10);
+    --accent:#f7d64a;
+    --ok:#38d87b;
+  }
+  html,body{height:100%; margin:0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    background:
+      radial-gradient(1200px 700px at 30% 70%, rgba(51,108,255,.18), transparent 60%),
+      radial-gradient(900px 550px at 75% 80%, rgba(255,136,55,.12), transparent 60%),
+      linear-gradient(180deg, var(--bg0), var(--bg1));
+    color:var(--text);
+  }
+  .wrap{max-width: 2000px; margin: 0 auto; padding: 18px 18px 24px;}
+  .topbar{display:flex; align-items:center; justify-content:flex-end; margin-bottom: 14px;}
+  
+  .controls{display:flex; gap:10px; align-items:center;}
+  .btn{
+    appearance:none; border:1px solid rgba(255,255,255,.10);
+    background: rgba(255,255,255,.04);
+    color: rgba(233,238,248,.85);
+    padding:10px 12px;
+    border-radius: 999px;
+    font-size:12.5px;
+    cursor:pointer;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    backdrop-filter: blur(10px);
+    user-select:none;
+  }
+  .btn:hover{border-color: rgba(247,214,74,.35); background: rgba(247,214,74,.08); color: rgba(247,214,74,.95);}
+  .btn:active{transform: translateY(1px);}
+  .btn.isOn{border-color: rgba(247,214,74,.45); background: rgba(247,214,74,.10); color: rgba(247,214,74,.98);}
+
+  .pill{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 14px;
+    border-radius:999px;
+    background: rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.08);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    backdrop-filter: blur(10px);
+    font-size:12.5px; color: rgba(233,238,248,.78);
+    user-select:none;
+  }
+  .dot{width:7px; height:7px; border-radius:50%; background: var(--accent); box-shadow: 0 0 16px rgba(247,214,74,.9);}
+  .card{
+    position: relative;
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,.08);
+    background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.02));
+    box-shadow: 0 28px 70px rgba(0,0,0,.55);
+    overflow:hidden;
+  }
+  .card::before{
+    content:"";
+    position:absolute; inset:0;
+    background:
+      radial-gradient(800px 500px at 30% 70%, rgba(66,132,255,.18), transparent 60%),
+      radial-gradient(700px 450px at 80% 80%, rgba(255,164,72,.12), transparent 60%);
+    opacity:.6;
+    pointer-events:none;
+  }
+  .cardInner{position:relative; padding:18px 18px 12px;}
+  h1{margin:0; font-size: 26px; letter-spacing:.2px;}
+  .subtitle{margin-top:6px; color: rgba(233,238,248,.65); font-size: 13px;}
+
+  .svgWrap{position:relative; padding: 4px 10px 18px; overflow:auto;}
+  svg{width:1700px; height:780px; display:block; max-width:none;}
+
+  .phaseLabel{
+    font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.35);
+  }
+  .phaseLabel.active{
+    fill: rgba(247,214,74,.96);
+  }
+  .phaseBg{
+    fill: rgba(255,255,255,.03);
+    stroke: rgba(255,255,255,.06);
+  }
+  .phaseBg.active{
+    fill: rgba(247,214,74,.14);
+    stroke: rgba(247,214,74,.38);
+  }
+
+  .rowLabel{
+    font-size:12px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.40);
+  }
+
+  .node-title{font-size:14px; font-weight:750; fill: var(--text);}
+  .node-sub{font-size:11px; fill: rgba(233,238,248,.55);}
+  .node-rect{
+    fill: var(--card);
+    stroke: rgba(255,255,255,.12);
+    stroke-width: 1.2;
+    rx: 14; ry: 14;
+    filter: url(#softGlow);
+  }
+  .node-rect.active{
+    stroke: rgba(247,214,74,.55);
+    filter: url(#activeGlow);
+  }
+  .connector{
+    fill:none;
+    stroke: rgba(233,238,248,.22);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+  }
+  .connector.active{ stroke: rgba(247,214,74,.52); }
+  .arrowHead{fill: rgba(233,238,248,.22);}
+
+  .popup{
+    position:absolute;
+    min-width: 260px;
+    max-width: 340px;
+    background: rgba(6,8,12,.82);
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 14px;
+    padding: 12px 12px 10px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.65);
+    backdrop-filter: blur(10px);
+    transform: translate(-50%, -110%);
+    opacity:0; pointer-events:none;
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  .popup.show{opacity:1; transform: translate(-50%, -118%);}
+  .popup h3{margin:0 0 8px; font-size: 14px;}
+  .check{display:flex; align-items:flex-start; gap:10px; margin:7px 0; color: rgba(233,238,248,.82); font-size:12.5px;}
+  .check .ic{
+    width:16px; height:16px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.18);
+    display:grid; place-items:center;
+    color: var(--ok);
+    flex:0 0 auto;
+  }
+  .check .ic svg{width:12px;height:12px}
+  .foot{margin-top:10px; font-size:11px; color: rgba(233,238,248,.45)}
+
+  .node-rect.completed{
+    stroke: rgba(34,197,94,.85);
+    filter: drop-shadow(0 0 10px rgba(34,197,94,.22));
+  }
+
+  .check.hidden{ opacity:0; transform: translateY(2px); max-height:0; margin-top:0; padding-top:0; padding-bottom:0; overflow:hidden; }
+  .check{ transition: opacity .22s ease, transform .22s ease, max-height .22s ease; max-height:48px; }
+  .check.pulse{ filter: drop-shadow(0 0 10px rgba(250,204,21,.25)); }
+  .check .txt{ opacity:.92; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    
+    <div class="topbar">
+      <div class="pill"><span class="dot"></span> Auto-run • Yellow dot follows the Problem process</div>
+      <div class="controls" role="group" aria-label="Flow controls">
+        <button id="btnAuto" class="btn" type="button" title="Auto-run from start">Auto-run</button>
+        <button id="btnPlay" class="btn" type="button" title="Play / Resume">Play</button>
+        <button id="btnPause" class="btn" type="button" title="Pause">Pause</button>
+        <button id="btnRestart" class="btn" type="button" title="Restart from beginning">Restart</button>
+      </div>
+    </div>
+
+
+    <div class="card">
+      <div class="cardInner">
+        <h1>Problem Workflow</h1>
+        <div class="subtitle"></div>
+      </div>
+
+      <div class="svgWrap" id="stage">
+        <svg id="wf" viewBox="0 0 1700 780" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Problem workflow diagram">
+          <defs>
+            <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="activeGlow" x="-40%" y="-40%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="8" result="b"/>
+              <feColorMatrix in="b" type="matrix" values="
+                1 0 0 0 0
+                0 1 0 0 0
+                0 0 1 0 0
+                0 0 0 0.75 0" result="c"/>
+              <feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" class="arrowHead"/>
+            </marker>
+          </defs>
+
+          <!-- Phase bar -->
+          <g id="phaseBar">
+            <rect id="bg_new" class="phaseBg" x="140" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_app" class="phaseBg" x="480" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_ana" class="phaseBg" x="820" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_imp" class="phaseBg" x="1160" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_cls" class="phaseBg" x="1490" y="42" width="190" height="38" rx="12" ry="12"/>
+
+            <text id="ph_new" text-anchor="middle" x="275" y="68" class="phaseLabel">Assess</text>
+            <text id="ph_app" text-anchor="middle" x="615" y="68" class="phaseLabel">Root Cause Analysis</text>
+            <text id="ph_ana" text-anchor="middle" x="955" y="68" class="phaseLabel">Fix In Progress</text>
+            <text id="ph_imp" text-anchor="middle" x="1295" y="68" class="phaseLabel">Resolved</text>
+            <text id="ph_cls" text-anchor="middle" x="1585" y="68" class="phaseLabel">Closed</text>
+          </g>
+
+          <!-- row separators -->
+          <line x1="110" y1="240" x2="1660" y2="240" stroke="rgba(255,255,255,.06)"/>
+          <line x1="110" y1="600" x2="1660" y2="600" stroke="rgba(255,255,255,.06)"/>
+
+          <!-- row labels -->
+          <g>
+            <text x="60" y="175" class="rowLabel" transform="rotate(-90 60 175)">Objective</text>
+            <text x="60" y="420" class="rowLabel" transform="rotate(-90 60 420)">Activities</text>
+            <text x="60" y="700" class="rowLabel" transform="rotate(-90 60 700)">Status</text>
+          </g>
+
+          <g id="edges"></g>
+          <g id="nodes"></g>
+
+          <circle id="runner" r="7" fill="var(--accent)" opacity="0.98" filter="url(#activeGlow)"></circle>
+        </svg>
+
+        <div id="popup" class="popup" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const NODES = [
+    // Objective
+    { id:'obj_assess', x:140, y:120, w:270, h:70, title:'Create & Assess Problem', sub:'Triggers: recurring incidents', checks:['Problem record created', 'Initial assessment completed', 'Owner assigned'] },
+    { id:'obj_rca', x:480, y:120, w:270, h:70, title:'Investigate Root Cause', sub:'Root cause analysis', checks:['Evidence collected', 'Root cause identified', 'Workaround assessed'] },
+    { id:'obj_fix', x:820, y:120, w:270, h:70, title:'Fix the Problem', sub:'Build a permanent fix', checks:['Bug/User Story created', 'Fix developed & tested', 'Ready to deploy'] },
+    { id:'obj_res', x:1160, y:120, w:270, h:70, title:'Release Fix', sub:'Deploy & communicate', checks:['Fix applied', 'Resolution updated', 'Related incidents informed'] },
+    { id:'obj_cls', x:1490, y:120, w:190, h:70, title:'Close the Problem', sub:'Closure', checks:['Fix verified', 'Problem closed', 'Stakeholders notified'] },
+
+    // Activities
+    { id:'p_review', x:140, y:300, w:270, h:64, title:'Review the Problem', sub:'Triage', 
+    checks:['Validate problem statement', 'Check related incidents', 'Set priority/severity'] },
+    { id:'p_addinfo', x:140, y:390, w:270, h:64, title:'Add more information', sub:'Collect evidence', 
+    checks:['Logs/screenshots attached', 'Impact updated'] },
+    { id:'p_root', x:480, y:300, w:270, h:60, title:'Identify Root Cause', sub:'RCA', 
+    checks:['Root cause documented', 'Known error created (if needed)'] },
+    { id:'p_workaround', x:480, y:380, w:270, h:60, title:'Identify workaround', sub:'If possible', 
+    checks:['Workaround defined', 'Risk assessed'] },
+    { id:'p_comm_workaround', x:480, y:460, w:270, h:60, title:'Communicate workaround', sub:'To users/support', 
+    checks:['Workaround shared', 'Support teams briefed'] },
+    { id:'p_publish', x:480, y:540, w:270, h:60, title:'Publish knowledge articles', sub:'Known errors', 
+    checks:['Article drafted', 'Reviewed & published'] },
+    { id:'p_create_bug', x:820, y:300, w:270, h:60, title:'Create Bug / User Story', sub:'Azure DevOps', 
+    checks:['Item created', 'Linked to problem', 'Acceptance criteria added'] },
+    { id:'p_devtest', x:820, y:380, w:270, h:60, title:'Develop & Test', sub:'Build & QA', 
+    checks:['Code implemented', 'Unit/QA tests passed', 'Ready for deployment'] },
+    { id:'p_apply', x:1160, y:300, w:270, h:60, title:'Apply fix', sub:'Deploy', 
+    checks:['Fix deployed', 'Post-deployment checks done'] },
+    { id:'p_update_res', x:1160, y:380, w:270, h:60, title:'Update Resolution Information', sub:'Documentation', 
+    checks:['Resolution notes updated', 'Root cause + fix recorded'] },
+    { id:'p_comm_fix', x:1160, y:460, w:270, h:60, title:'Communicate fix', sub:'Related incidents',
+     checks:['Incidents updated', 'Users informed'] },
+    { id:'p_close', x:1490, y:300, w:190, h:60, title:'Close Problem', sub:'Once fix is applied', 
+    checks:['Fix confirmed', 'Problem set to Closed'] },
+
+    // Status (kept, no connectors)
+    { id:'s_assess', x:140, y:650, w:270, h:70, title:'Assess', sub:'1) New 2) Assess', 
+    checks:['New / Assess'] },
+    { id:'s_rca', x:480, y:650, w:270, h:70, title:'Root Cause Analysis', sub:'1) Root Cause Analysis',
+     checks:['RCA'] },
+    { id:'s_fix', x:820, y:650, w:270, h:70, title:'Fix In Progress', sub:'1) Fix In Progress', 
+    checks:['Fix in progress'] },
+    { id:'s_res', x:1160, y:650, w:270, h:70, title:'Resolved', sub:'1) Resolved', 
+    checks:['Resolved'] },
+    { id:'s_cls', x:1490, y:650, w:190, h:70, title:'Closed', sub:'1) Closed',
+     checks:['Closed'] },
+  ];
+
+  const EDGES = [
+    ['obj_assess','obj_rca'],
+    ['obj_rca','obj_fix'],
+    ['obj_fix','obj_res'],
+    ['obj_res','obj_cls'],
+    ['p_review','p_addinfo'],
+    ['p_addinfo','p_root'],
+    ['p_root','p_workaround'],
+    ['p_workaround','p_comm_workaround'],
+    ['p_comm_workaround','p_publish'],
+    ['p_publish','p_create_bug'],
+    ['p_create_bug','p_devtest'],
+    ['p_devtest','p_apply'],
+    ['p_apply','p_update_res'],
+    ['p_update_res','p_comm_fix'],
+    ['p_comm_fix','p_close'],
+  ];
+
+  const RUN = ['p_review', 'p_addinfo', 'p_root', 'p_workaround', 'p_comm_workaround', 'p_publish', 'p_create_bug', 'p_devtest', 'p_apply', 'p_update_res', 'p_comm_fix', 'p_close'];
+
+  const svg = document.getElementById('wf');
+  const gNodes = document.getElementById('nodes');
+  const gEdges = document.getElementById('edges');
+  const runner = document.getElementById('runner');
+  const popup  = document.getElementById('popup');
+  const stage  = document.getElementById('stage');
+
+  const byId = Object.fromEntries(NODES.map(n => [n.id,n]));
+  const nodeEls = new Map();
+  const completed = new Set();
+  const edgeEls = [];
+
+  const PHASES = [
+    { minX:0,    maxX:445,  bg:'bg_new', label:'ph_new' },
+    { minX:445,  maxX:785,  bg:'bg_app', label:'ph_app' },
+    { minX:785,  maxX:1125, bg:'bg_ana', label:'ph_ana' },
+    { minX:1125, maxX:1440, bg:'bg_imp', label:'ph_imp' },
+    { minX:1440, maxX:1700, bg:'bg_cls', label:'ph_cls' },
+  ];
+  const phaseEls = PHASES.map(p => ({...p, bgEl:document.getElementById(p.bg), labelEl:document.getElementById(p.label)}));
+
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+  // --- Playback controller (Play/Pause/Auto-run/Restart) ---
+  const ctrl = {
+    isPaused: false,
+    isRunning: false,
+    wantAuto: true,
+    cancelToken: 0, // increments to cancel loops
+    currentStep: 0,
+    inMotion: false,
+  };
+
+  function waitUntilUnpaused(){
+    return new Promise(resolve => {
+      const tick = () => {
+        if (!ctrl.isPaused) return resolve();
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+
+  async function pausibleSleep(ms){
+    const start = performance.now();
+    while (performance.now() - start < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+
+  function mk(tag, attrs={}, parent=null){
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+  function center(n){ return {x:n.x + n.w/2, y:n.y + n.h/2}; }
+  function outPoint(a,b){
+    const ac=center(a), bc=center(b);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:a.x+a.w, y:ac.y} : {x:a.x, y:ac.y};
+    return dy>=0 ? {x:ac.x, y:a.y+a.h} : {x:ac.x, y:a.y};
+  }
+  function inPoint(a,b){
+    const bc=center(b), ac=center(a);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:b.x, y:bc.y} : {x:b.x+b.w, y:bc.y};
+    return dy>=0 ? {x:bc.x, y:b.y} : {x:bc.x, y:b.y+b.h};
+  }
+  function orthoRoundedPath(p1,p2, opts){
+    const r = (opts && opts.r) || 16;
+    const trunkX = (opts && typeof opts.trunkX === 'number') ? opts.trunkX : null;
+
+    if (trunkX !== null){
+      // Route: p1 -> (trunkX, p1.y) -> (trunkX, p2.y) -> p2  (two rounded corners)
+      const xA = trunkX, yA = p1.y;
+      const xB = trunkX, yB = p2.y;
+
+      const dir1 = Math.sign(xA - p1.x) || 1;
+      const dir2 = Math.sign(yB - yA) || 1;
+      const dir3 = Math.sign(p2.x - xB) || 1;
+      const dir4 = Math.sign(yB - yA) || 1;
+
+      const rx1 = Math.min(r, Math.abs(xA - p1.x) * 0.45);
+      const ry1 = Math.min(r, Math.abs(yB - yA) * 0.45);
+      const rx2 = Math.min(r, Math.abs(p2.x - xB) * 0.45);
+      const ry2 = ry1;
+
+      const cc1x = xA - dir1 * rx1;
+      const cc2y = yA + dir2 * ry1;
+      const cc3y = yB - dir4 * ry2;
+      const cc4x = xB + dir3 * rx2;
+
+      return `M ${p1.x} ${p1.y}
+              L ${cc1x} ${yA}
+              Q ${xA} ${yA} ${xA} ${cc2y}
+              L ${xB} ${cc3y}
+              Q ${xB} ${yB} ${cc4x} ${yB}
+              L ${p2.x} ${p2.y}`.replace(/\s+/g,' ');
+    }
+
+    // Fallback legacy mid routing (used for same-column edges)
+    const dx=p2.x-p1.x, dy=p2.y-p1.y;
+    const midX=p1.x+dx*0.55, midY=p1.y+dy*0.55;
+    const horizFirst = Math.abs(dx) >= Math.abs(dy);
+    if (horizFirst){
+      const x1=midX, y1=p1.y, x2=midX, y2=p2.y;
+      const sgnY=(y2-y1)>=0?1:-1, sgnX=(p2.x-x2)>=0?1:-1;
+      const c1=Math.abs(x1-p1.x)<r ? p1.x : x1 - r*Math.sign(x1-p1.x);
+      const c2=Math.abs(y2-y1)<r ? y1 : y1 + r*sgnY;
+      const c3=Math.abs(y2-y1)<r ? y2 : y2 - r*sgnY;
+      const c4=Math.abs(p2.x-x2)<r ? x2 : x2 + r*sgnX;
+      return `M ${p1.x} ${p1.y} L ${c1} ${p1.y} Q ${x1} ${p1.y} ${x1} ${c2} L ${x2} ${c3} Q ${x2} ${y2} ${c4} ${y2} L ${p2.x} ${p2.y}`;
+    } else {
+      const x1=p1.x, y1=midY, x2=p2.x, y2=midY;
+      const sgnX=(x2-x1)>=0?1:-1, sgnY=(p2.y-y2)>=0?1:-1;
+      const c1=Math.abs(y1-p1.y)<r ? p1.y : y1 - r*Math.sign(y1-p1.y);
+      const c2=Math.abs(x2-x1)<r ? x1 : x1 + r*sgnX;
+      const c3=Math.abs(x2-x1)<r ? x2 : x2 - r*sgnX;
+      const c4=Math.abs(p2.y-y2)<r ? y2 : y2 + r*sgnY;
+      return `M ${p1.x} ${p1.y} L ${p1.x} ${c1} Q ${p1.x} ${y1} ${c2} ${y1} L ${c3} ${y2} Q ${x2} ${y2} ${x2} ${c4} L ${p2.x} ${p2.y}`;
+    }
+  }
+
+  // Draw nodes (NO 3-dot badges anymore)
+  for (const n of NODES){
+    const g = mk('g', { 'data-id': n.id }, gNodes);
+    mk('rect', { x:n.x, y:n.y, width:n.w, height:n.h, class:'node-rect' }, g);
+    mk('text', { x:n.x+18, y:n.y+28, class:'node-title' }, g).textContent = n.title;
+    mk('text', { x:n.x+18, y:n.y+48, class:'node-sub' }, g).textContent = n.sub || '';
+    nodeEls.set(n.id, g);
+  }
+
+
+    // --- True multi-lane routing (Use A): lane per SOURCE node for each column transition ---
+  const COLS = [
+    {name:'new', min:0, max:460},
+    {name:'app', min:460, max:800},
+    {name:'ana', min:800, max:1140},
+    {name:'imp', min:1140, max:1480},
+    {name:'cls', min:1480, max:99999},
+  ];
+  function colOf(node){
+    const cx = node.x + node.w/2;
+    const c = COLS.find(x => cx >= x.min && cx < x.max);
+    return c ? c.name : 'unk';
+  }
+  const laneByTransitionAndSource = new Map(); // "fromCol->toCol|fromId" => laneIndex
+  const laneCountByTransition = new Map();     // "fromCol->toCol" => count
+  const LANE_SPACING = 40; // big spacing so trunks never touch
+  function laneIndexFor(fromCol, toCol, fromId){
+    const tKey = `${fromCol}->${toCol}`;
+    const key = `${tKey}|${fromId}`;
+    if (laneByTransitionAndSource.has(key)) return laneByTransitionAndSource.get(key);
+    const n = laneCountByTransition.get(tKey) || 0;
+    laneCountByTransition.set(tKey, n+1);
+    laneByTransitionAndSource.set(key, n);
+    return n;
+  }
+  function laneOffset(idx){
+    if (idx === 0) return 0;
+    const k = Math.ceil(idx/2);
+    const sign = (idx % 2 === 1) ? 1 : -1;
+    return sign * k * LANE_SPACING;
+  }
+
+// Draw edges
+  for (const [aId,bId] of EDGES){
+    const a = byId[aId], b = byId[bId];
+    if (!a || !b) continue;
+
+    const p1 = outPoint(a,b), p2 = inPoint(a,b);
+    const fromCol = colOf(a);
+    const toCol   = colOf(b);
+
+    let d;
+    if (fromCol !== toCol){
+      // Use A: lane chosen by SOURCE node (aId) for each transition
+      const idx = laneIndexFor(fromCol, toCol, aId);
+      const off = laneOffset(idx);
+
+      // Choose a trunkX between the two columns, clamped so it never runs through boxes
+      const minX = Math.min(p1.x, p2.x) + 44;
+      const maxX = Math.max(p1.x, p2.x) - 44;
+      const base = (p1.x + p2.x) / 2;
+      const trunkX = Math.max(minX, Math.min(maxX, base + off));
+
+      d = orthoRoundedPath(p1,p2,{trunkX, r:16});
+    } else {
+      // Same column: keep simple (no trunk)
+      d = orthoRoundedPath(p1,p2,{r:16});
+    }
+
+    const path = mk('path', { d, class:'connector', markerEnd:'url(#arrow)' }, gEdges);
+    path.dataset.from = aId; path.dataset.to = bId;
+    edgeEls.push(path);
+  }
+
+  function clearPhase(){ phaseEls.forEach(p => { p.bgEl?.classList.remove('active'); p.labelEl?.classList.remove('active'); }); }
+  function setPhaseForNode(node){
+    if (!node) return;
+    const cx = node.x + node.w/2;
+    const p = phaseEls.find(ph => cx >= ph.minX && cx < ph.maxX);
+    clearPhase();
+    if (p){ p.bgEl?.classList.add('active'); p.labelEl?.classList.add('active'); }
+  }
+
+  function setPopup(node){
+    if (!node || !node.checks || !node.checks.length) { popup.classList.remove('show'); return; }
+
+    // Build popup with checks hidden initially; we reveal them progressively during the 5s pause
+    const checks = Array.isArray(node.checks) ? node.checks : [];
+    popup.innerHTML =
+      `<h3>${node.title}</h3>` +
+      checks.map((t,i) => `
+        <div class="check hidden" data-idx="${i}">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="txt">${t}</div>
+        </div>`).join('') +
+      `<div class="foot"></div>`;
+
+    const x = node.x + node.w/2, y = node.y + 8;
+    const pt = svg.createSVGPoint(); pt.x=x; pt.y=y;
+    const sp = pt.matrixTransform(svg.getScreenCTM());
+    const rect = stage.getBoundingClientRect();
+    let left = sp.x - rect.left + 18;
+    let top  = sp.y - rect.top + 16;
+
+    popup.style.left = left + 'px';
+    popup.style.top  = top  + 'px';
+    popup.classList.add('show');
+  }
+
+  function resetPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.add('hidden'));
+  }
+
+  function showPopupCheck(idx){
+    const el = popup.querySelector(`.check[data-idx="${idx}"]`);
+    if (!el) return;
+    el.classList.remove('hidden');
+    // subtle focus pulse
+    el.classList.add('pulse');
+    setTimeout(()=>el.classList.remove('pulse'), 220);
+  }
+
+  function showAllPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.remove('hidden'));
+  }
+
+  function clearActive(){
+    clearPhase();
+    document.querySelectorAll('.node-rect.active').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.connector.active').forEach(el => el.classList.remove('active'));
+  }
+
+function resetAllVisualState(){
+  // Clear phases, active styles, completed styles, popup, and runner position
+  clearPhase();
+  // clear active
+  document.querySelectorAll('.node-rect.active').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.connector.active').forEach(el => el.classList.remove('active'));
+  // clear completed
+  completed.clear();
+  nodeEls.forEach((gEl) => {
+    gEl.classList.remove('completed');
+    const r = gEl.querySelector('rect');
+    if (r){
+      r.classList.remove('completed');
+      r.classList.remove('active');
+    }
+  });
+  // popup reset
+  popup.classList.remove('show');
+  popup.innerHTML = '';
+  // reset runner to start of first edge if possible
+  const firstId = RUN[0];
+  const nextId = RUN[1];
+  const firstPath = edgeEls.find(p => p.dataset.from === firstId && p.dataset.to === nextId);
+  if (firstPath){
+    const p0 = firstPath.getPointAtLength(0);
+    runner.setAttribute('cx', p0.x);
+    runner.setAttribute('cy', p0.y);
+  }
+}
+  function activateNode(id){
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (r) r.classList.add('active');
+    // if already completed, keep completed styling
+    if (completed.has(id)){
+      g?.classList.add('completed');
+      r?.classList.add('completed');
+    }
+  }
+  function markCompleted(id){
+    if (!id) return;
+    completed.add(id);
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (g) g.classList.add('completed');
+    if (r) r.classList.add('completed');
+    showAllPopupChecks();
+  }
+
+  async function waitMs(ms, localToken){
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+  async function revealChecksDuringPause(id, node, localToken, totalMs=5000){
+    const checks = Array.isArray(node?.checks) ? node.checks : [];
+    const shown = Math.min(checks.length, 6);
+    if (shown <= 0){
+      await waitMs(totalMs, localToken);
+      return;
+    }
+
+    // spread ticks across the pause (tick… tick… tick…)
+    const gap = totalMs / (shown + 1);
+    for (let i=0;i<shown;i++){
+      await waitMs(gap, localToken);
+      showPopupCheck(i);
+    }
+    await waitMs(gap, localToken);
+  }
+
+
+  function activateEdge(aId,bId){
+    const p = edgeEls.find(e => e.dataset.from === aId && e.dataset.to === bId);
+    if (p) p.classList.add('active');
+    return p || null;
+  }
+  async function moveAlong(path, durationMs, localToken){
+    const len = path.getTotalLength();
+    const start = performance.now();
+    const p0 = path.getPointAtLength(0);
+    runner.setAttribute('cx', p0.x); runner.setAttribute('cy', p0.y);
+    return new Promise((resolve, reject) => {
+      function tick(now){
+        if (ctrl.cancelToken !== localToken) return reject(new Error("cancelled"));
+        if (ctrl.isPaused) return requestAnimationFrame(tick);
+        const t = Math.min(1, (now - start) / durationMs);
+        const p = path.getPointAtLength(len * t);
+        runner.setAttribute('cx', p.x); runner.setAttribute('cy', p.y);
+        if (t >= 1) resolve(); else requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  async function run(fromStep=0){
+    const localToken = ++ctrl.cancelToken;
+    ctrl.isRunning = true;
+    ctrl.currentStep = Math.max(0, Math.min(RUN.length-1, fromStep));
+
+    // small settle
+    await sleep(200);
+
+    for (let i = ctrl.currentStep; i < RUN.length; i++){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      ctrl.currentStep = i;
+
+      const id = RUN[i], node = byId[id];
+      clearActive();
+      activateNode(id);
+      setPhaseForNode(node);
+      setPopup(node);
+
+      // wait 5 sec, but pause-able
+      while (true){
+        if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+        if (!ctrl.isPaused) break;
+        await new Promise(r => requestAnimationFrame(r));
+      }
+            // 5 seconds pause with progressive ticks (Visio-like)
+      await revealChecksDuringPause(id, node, localToken, 5000);
+
+      const nextId = RUN[i+1];
+      if (!nextId) break;
+
+      popup.classList.remove('show');
+      // mark current step as completed (show green checks)
+      markCompleted(id);
+      const path = edgeEls.find(p => p.dataset.from === id && p.dataset.to === nextId);
+      if (!path) continue;
+
+      activateEdge(id, nextId);
+      await moveAlong(path, 1700, localToken);
+      await new Promise(r => setTimeout(r, 140));
+    }
+
+    popup.classList.remove('show');
+    clearPhase();
+    ctrl.isRunning = false;
+  }
+
+  
+  // --- UI wiring ---
+  const btnAuto = document.getElementById('btnAuto');
+  const btnPlay = document.getElementById('btnPlay');
+  const btnPause = document.getElementById('btnPause');
+  const btnRestart = document.getElementById('btnRestart');
+
+  function setBtnState(){
+    btnAuto?.classList.toggle('isOn', ctrl.wantAuto);
+    btnPause?.classList.toggle('isOn', ctrl.isPaused);
+  }
+  setBtnState();
+
+  btnAuto?.addEventListener('click', () => {
+    ctrl.wantAuto = true;
+    ctrl.isPaused = false;
+    setBtnState();
+    // restart autorun from beginning
+    ctrl.cancelToken++;
+    resetAllVisualState();
+    run(0).catch(()=>{});
+  });
+
+  btnPlay?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    // resume: if not running, start from current step
+    if (!ctrl.isRunning){
+      run(ctrl.currentStep || 0).catch(()=>{});
+    }
+  });
+
+  btnPause?.addEventListener('click', () => {
+    ctrl.isPaused = true;
+    ctrl.wantAuto = false;
+    setBtnState();
+  });
+
+  btnRestart?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    ctrl.cancelToken++;
+    resetAllVisualState();
+    run(0).catch(()=>{});
+  });
+
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => { resetAllVisualState(); run(0).catch(()=>{}); });
+  } else { resetAllVisualState(); run(0).catch(()=>{}); }
+})();
+</script>
+</body>
+</html>
+
+</template>
+
+
+<script>
+  const frame = document.getElementById('workflowFrame');
+  const tabs = document.querySelectorAll('.tab[data-key]');
+  const btnFit = document.getElementById('btnFit');
+  const btnReset = document.getElementById('btnReset');
+  //const btnPanZoom = document.getElementById('btnPanZoom');
+  //const btnViewReset = document.getElementById('btnViewReset');
+
+  // Pan + Zoom (viewer mode)
+  // - When enabled: you can drag to pan and mouse-wheel to zoom.
+  // - While enabled, workflow clicks are disabled to avoid misaligned clicks.
+  let panZoomEnabled = false;
+  let viewScale = 1;
+  let viewX = 0;
+  let viewY = 0;
+  let isPanning = false;
+  let panStartX = 0;
+  let panStartY = 0;
+  let panOriginX = 0;
+  let panOriginY = 0;
+
+  function applyViewTransform(){
+    frame.style.transform = `translate(${viewX}px, ${viewY}px) scale(${viewScale})`;
+  }
+
+  function resetView(){
+    viewScale = 1;
+    viewX = 0;
+    viewY = 0;
+    frame.style.transform = '';
+  }
+
+  //function setPanZoom(on){
+   // panZoomEnabled = on;
+  //  document.body.classList.toggle('panzoom-on', on);
+   // btnPanZoom.classList.toggle('active', on);
+
+    // Disable iframe clicks while pan/zoom is active (prevents broken click mapping)
+   // frame.style.pointerEvents = on ? 'none' : 'auto';
+
+   // if(!on){
+      // back to normal interaction
+    //  resetView();
+   // } else {
+  //    applyViewTransform();
+  //  }
+ // }
+
+  const KEY_TO_TEMPLATE_ID = {
+    "Demand": "wf_demand",
+    "User Story": "wf_user_story",
+    "Change Request": "wf_change_request",
+    "Bug": "wf_bug",
+    "Incident": "wf_incident",
+    "Problem": "wf_problem"
+  };
+
+  // Your workflows use fixed SVG size (Demand uses 1700x780 viewBox)
+  const BASE_WIDTH = 1700;
+  const BASE_HEIGHT = 780;
+  const PAD = 16;
+
+  let currentKey = "Demand";
+
+  function getTemplateHtml(key){
+    const tpl = document.getElementById(KEY_TO_TEMPLATE_ID[key]);
+    return tpl ? tpl.innerHTML : "";
+  }
+
+  function loadWorkflow(key){
+    currentKey = key;
+
+    // hard reload: blank first, then srcdoc (ensures clean state every time)
+    frame.src = 'about:blank';
+    const html = getTemplateHtml(key);
+
+    setTimeout(() => {
+      frame.srcdoc = html;
+    }, 0);
+  }
+
+  // After each workflow loads, we add ONE safe enhancement:
+  // Restart button -> hard reload the workflow (true reset of all state, including green completed).
+  frame.addEventListener('load', () => {
+    try{
+      const doc = frame.contentDocument || frame.contentWindow.document;
+      if (!doc) return;
+
+      // Bind hard-restart (do not disturb other buttons like Auto-run)
+      const r = doc.getElementById('btnRestart');
+      if (r && !r.__ccBound){
+        r.__ccBound = true;
+        r.addEventListener('click', (e) => {
+          // Let user click Restart, but do a true reset by reloading the workflow.
+          e.preventDefault();
+          e.stopPropagation();
+          loadWorkflow(currentKey);
+        }, true);
+      }
+    } catch(e){
+      // If the browser blocks access, we just skip. Buttons still work normally.
+    }
+  });
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      loadWorkflow(tab.getAttribute('data-key'));
+    });
+  });
+
+  function fitToScreen() {
+    const container = document.querySelector('.content');
+    const cw = container.clientWidth;
+    const ch = container.clientHeight;
+
+    const scaleX = (cw - PAD) / BASE_WIDTH;
+    const scaleY = (ch - PAD) / BASE_HEIGHT;
+    const scale = Math.max(0.1, Math.min(scaleX, scaleY));
+
+    frame.style.transformOrigin = '0 0';
+    frame.style.transform = 'scale(' + scale + ')';
+  }
+
+  function resetZoom() {
+    frame.style.transform = 'scale(1)';
+  }
+
+    function resetZoom(){
+    try{
+      const doc = frame.contentDocument || frame.contentWindow.document;
+      if(doc){
+        const wrap = doc.getElementById('__cc_fit_wrap__');
+        if(wrap){
+          wrap.style.transform = 'scale(1)';
+          wrap.style.marginLeft = '0';
+          wrap.style.marginTop = '0';
+        }
+        const wrap2 = doc.getElementById('__cc_scale_wrap__');
+        if(wrap2){
+          wrap2.style.transform = 'scale(1)';
+        }
+        doc.documentElement.style.zoom = '1';
+        if(doc.body) doc.body.style.zoom = '1';
+      }
+    } catch(e){}
+    // also reset any outer transform from pan/zoom
+    try{ frame.style.transform = ''; }catch(e){}
+  }
+
+  btnFit.addEventListener('click', fitToScreen);
+  btnReset.addEventListener('click', resetZoom);
+
+  //btnPanZoom.addEventListener('click', () => {
+ //   setPanZoom(!panZoomEnabled);
+ // });
+
+  //btnViewReset.addEventListener('click', () => {
+  //  if(panZoomEnabled) {
+    //  viewScale = 1; viewX = 0; viewY = 0; applyViewTransform();
+   // } else {
+   //   resetZoom();
+    //}
+ // });
+
+  // Mouse wheel zoom (only in pan/zoom mode)
+  document.querySelector('.content').addEventListener('wheel', (e) => {
+    if(!panZoomEnabled) return;
+    e.preventDefault();
+
+    const container = document.querySelector('.content');
+    const rect = container.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    const oldScale = viewScale;
+    const zoomFactor = (e.deltaY < 0) ? 1.08 : 0.92;
+    const newScale = Math.max(0.25, Math.min(3.0, oldScale * zoomFactor));
+
+    // Keep mouse point stable during zoom
+    // Convert mouse point into "content space"
+    const cx = (mx - viewX) / oldScale;
+    const cy = (my - viewY) / oldScale;
+
+    viewScale = newScale;
+    viewX = mx - cx * newScale;
+    viewY = my - cy * newScale;
+
+    applyViewTransform();
+  }, { passive: false });
+
+  // Drag to pan (only in pan/zoom mode)
+  const contentEl = document.querySelector('.content');
+  contentEl.addEventListener('mousedown', (e) => {
+    if(!panZoomEnabled) return;
+    isPanning = true;
+    panStartX = e.clientX;
+    panStartY = e.clientY;
+    panOriginX = viewX;
+    panOriginY = viewY;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if(!panZoomEnabled || !isPanning) return;
+    const dx = e.clientX - panStartX;
+    const dy = e.clientY - panStartY;
+    viewX = panOriginX + dx;
+    viewY = panOriginY + dy;
+    applyViewTransform();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if(!panZoomEnabled) return;
+    isPanning = false;
+  });
+
+  window.addEventListener('resize', () => {
+    // do nothing automatically (avoid surprising click issues)
+  });
+
+  loadWorkflow("Demand");
+</script>
+
+</body>
+</html>
